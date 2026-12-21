@@ -3,7 +3,14 @@ export type AnalysisKind = 'hurdles' | 'sprint' | 'shotput';
 /** Per-run numbers an advice rule can test. */
 export const METRICS = {
   hurdles: ['totalTime', 'clearanceTime', 'intervalTime'],
-  sprint: ['totalTime', 'vmax', 'speedDrop', 'stepLength', 'stepFrequency', 'contactTime', 'flightTime', 'stepAsymmetry'],
+  sprint: [
+    'totalTime', 'vmax', 'speedDrop', 'stepLength', 'stepFrequency', 'contactTime', 'flightTime', 'stepAsymmetry',
+    // first contact after the blocks (angles in the convention of Walker et al. 2021: segments from the forward horizontal)
+    'gc1TrunkTD', 'gc1TrunkTO', 'gc1ShankTD', 'gc1ShankTO', 'gc1AnkleTD', 'gc1Contact',
+    // steps at top speed (≥ 95% of the best segment); joint angles are inner, 180° = straight
+    'mvStepLength', 'mvStepFrequency', 'mvContact', 'mvFlight',
+    'mvHipTD', 'mvKneeTD', 'mvAnkleTD', 'mvHipTO', 'mvKneeTO', 'mvAnkleTO',
+  ],
   shotput: ['v0', 'releaseAngle', 'releaseHeight', 'predictedDistance'],
 } as const satisfies Record<AnalysisKind, readonly string[]>;
 export type MetricKey = (typeof METRICS)[AnalysisKind][number];

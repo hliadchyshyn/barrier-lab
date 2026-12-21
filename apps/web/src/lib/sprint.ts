@@ -21,6 +21,8 @@ export interface SprintAnalysis {
   fitPoints: PositionTime[];     // splits from movement onset that the model was fitted to
   fitExcluded: number[];         // marks (m) after the speed peak, left out: the model only describes acceleration
   modelOffset: number;           // s from the timing zero to the model's t = 0 (reaction to first movement)
+  onset: number | null;          // video s of movement onset (first movement, else the gun); null for a flying start
+  topWindow: { from: number; to: number } | null; // video s of the segments at ≥ 95% of the best speed
   frameMs: number | null;        // ±1 frame in real milliseconds
 }
 
@@ -66,7 +68,7 @@ function markEvents(events: AnalysisEvent[]): AnalysisEvent[] {
 export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'>): SprintAnalysis {
   const empty: SprintAnalysis = {
     segments: [], totalTime: null, bestIdx: null, speedDrop: null, fit: null, fitFrom: null, fitPoints: [], fitExcluded: [],
-    modelOffset: 0,
+    modelOffset: 0, onset: null, topWindow: null,
     frameMs: frameMs(run.calibration),
   };
   const course = run.course;
@@ -121,11 +123,18 @@ export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'
     else modelOffset = Math.max(0, (onsetT - anchor.t) * scale);
   }
 
+  const top = segments.filter(s => s.speed >= segments[bestIdx].speed * TOP_SPEED);
+  const video = (cum: number) => anchor.t + cum / scale;
+  const topWindow = { from: video(top[0].cumTime - top[0].time), to: video(top[top.length - 1].cumTime) };
+
   return {
     segments, totalTime: last.cumTime, bestIdx, speedDrop, fit, fitFrom, fitPoints, fitExcluded, modelOffset,
-    frameMs: frameMs(run.calibration),
+    onset: flying ? null : onsetT, topWindow, frameMs: frameMs(run.calibration),
   };
 }
+
+/** Segments this close to the best average speed count as the top-speed phase (maximal-velocity references). */
+const TOP_SPEED = 0.95;
 
 /** 1% below the best average speed still counts as the plateau, so ±1 frame noise does not cut a split. */
 const PLATEAU_TOLERANCE = 0.01;

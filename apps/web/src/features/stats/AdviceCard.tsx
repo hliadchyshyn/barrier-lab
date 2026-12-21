@@ -20,9 +20,9 @@ export function AdviceCard({ run }: { run: Run }) {
   const { t } = useTranslation();
   const { rules, loaded, load } = useAdviceRules();
   useEffect(() => { if (!loaded) void load(); }, [loaded, load]);
-  const { rows } = useSprintStepRows(run);
+  const { rows, pose } = useSprintStepRows(run);
   const fmt = useMetricFormat();
-  const metrics = runMetrics(run, run.kind === 'sprint' ? rows : []);
+  const metrics = run.kind === 'sprint' ? runMetrics(run, rows, pose ? { frames: pose.frames, size: pose.size, fps: pose.fps || 30 } : null) : runMetrics(run);
   const advice = evaluateAdvice(run, metrics, rules);
   const elite = eliteComparisons(run, metrics);
 
@@ -51,16 +51,16 @@ function EliteBlock({ items, fmt }: { items: EliteComparison[]; fmt: (m: MetricK
       {groups.map(g => (
         <Stack key={g[0].population} gap={6}>
           <Text size="sm" fw={500}>{t(`advice.elite.pop.${g[0].population}`)}</Text>
-          {g.map(c => (
+          {g.filter(c => c.value !== undefined || c.needsFps).map(c => (
             <Stack key={c.id} gap={2}>
               <Text size="sm">
-                {t(`advice.metric.${c.metric}`)}: {c.needsFps ? t('advice.elite.needsFps', { fps: c.needsFps })
-                  : c.value === undefined ? t('advice.elite.notMeasured') : fmt(c.metric, c.value)}
+                {t(`advice.metric.${c.metric}`)}: {c.needsFps ? t('advice.elite.needsFps', { fps: c.needsFps }) : fmt(c.metric, c.value!)}
                 {' · '}{t('advice.elite.ref', { ref: `${c.ref.mean} ± ${c.ref.sd} ${t(`advice.unit.${METRIC_UNIT[c.metric]}`)}` })}
               </Text>
               {c.value !== undefined && <EliteScale value={c.value} {...c.ref} />}
             </Stack>
           ))}
+          <NotMeasured items={g.filter(c => c.value === undefined && !c.needsFps)} />
           {g[0].note && <Text size="xs" c="dimmed">{t(`advice.elite.note.${g[0].note}`)}</Text>}
           <Text size="xs" c="dimmed">{t('advice.source')}: {g[0].source}</Text>
         </Stack>
@@ -69,6 +69,14 @@ function EliteBlock({ items, fmt }: { items: EliteComparison[]; fmt: (m: MetricK
       <Text size="xs" c="dimmed">{t('advice.elite.hint')}</Text>
     </Stack>
   );
+}
+
+/** Unmeasured references of a group in one line, not a row each. */
+function NotMeasured({ items }: { items: EliteComparison[] }) {
+  const { t } = useTranslation();
+  if (!items.length) return null;
+  const names = items.map(c => t(`advice.metric.${c.metric}`)).join('; ');
+  return <Text size="xs" c="dimmed">{t('advice.elite.notMeasured')}: {names}</Text>;
 }
 
 /** Neutral scale mean ± 3 SD: grey band = ±1 SD, line = mean, dot = athlete (clamped to the edge when beyond). */
