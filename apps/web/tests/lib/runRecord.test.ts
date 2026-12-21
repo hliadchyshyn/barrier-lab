@@ -39,3 +39,12 @@ describe('legacy records', () => {
     expect(stats.splits.some(s => s.speed !== undefined)).toBe(false);
   });
 });
+
+describe('slow motion', () => {
+  it('divides hurdle splits by the slow-motion factor', () => {
+    const run = { ...toRun(legacyRow), calibration: { mode: 'none' as const, fps: 30, slowMoFactor: 2 } };
+    const stats = computeStats(run);
+    expect(stats.totalTime).toBeCloseTo(13.75 / 2, 9);
+    expect(stats.splits[1].duration).toBeCloseTo(1.35 / 2, 9);
+  });
+});

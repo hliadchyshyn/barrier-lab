@@ -19,7 +19,9 @@ import { usePose, frameAtTime } from './usePose';
 import { detectHurdlesFromFrames } from './hurdleDetection';
 import { useVideoFps } from './useVideoFps';
 import { stepFrameTime } from '../../lib/frameTiming';
-import type { HurdleEvent } from '../../types';
+import { TimingInputs } from './TimingInputs';
+import { SprintControls } from '../sprint/SprintControls';
+import type { Calibration, HurdleEvent } from '../../types';
 
 export function AnnotatePage() {
   const { t } = useTranslation();
@@ -32,6 +34,14 @@ export function AnnotatePage() {
   useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
 
   const [events, setEvents]               = useState<HurdleEvent[]>(run?.events ?? []);
+  // On a direct visit the store loads after the first render: adopt the saved events once, so Save can't wipe them
+  const eventsAdopted = useRef(run !== undefined);
+  useEffect(() => {
+    if (run && !eventsAdopted.current) {
+      eventsAdopted.current = true;
+      setEvents(run.events);
+    }
+  }, [run]);
   const [videoSrc, setVideoSrc]           = useState<string | null>(null);
   const [currentTime, setCurrentTime]     = useState(0);
   const [duration, setDuration]           = useState(0);
@@ -41,7 +51,10 @@ export function AnnotatePage() {
   const [suggestions, setSuggestions]     = useState<number[] | null>(null);
 
   const videoElRef = useRef<HTMLVideoElement>(null);
-  const { fps, setFps, detected: fpsDetected } = useVideoFps(videoElRef, videoSrc);
+  const { fps, setFps, detected: fpsDetected } = useVideoFps(videoElRef, videoSrc, run?.calibration?.fps);
+  const [slowMo, setSlowMo] = useState(run?.calibration?.slowMoFactor ?? 1);
+  const savedSlowMo = run?.calibration?.slowMoFactor;
+  useEffect(() => { if (savedSlowMo) setSlowMo(savedSlowMo); }, [savedSlowMo]);
   const {
     detectOnFrame, analyzeVideo, cancelAnalysis, clearPose, selectPose, selectVideoAthlete,
     loading: poseLoading,
@@ -109,7 +122,14 @@ export function AnnotatePage() {
 
   const handleSave = async () => {
     if (!run) return;
-    await updateRun(run.id, { events });
+    const { slowMoFactor: _previous, ...rest } = run.calibration ?? {};
+    const calibration: Calibration = {
+      ...rest,
+      mode: run.calibration?.mode ?? (run.kind === 'sprint' ? 'marks' : 'none'),
+      fps,
+      ...(slowMo > 1 ? { slowMoFactor: slowMo } : {}),
+    };
+    await updateRun(run.id, { events, calibration });
     navigate(`/stats/${run.id}`);
   };
 
@@ -208,6 +228,7 @@ export function AnnotatePage() {
 
       <EventTimeline
         events={events}
+        marks={run.kind === 'sprint' ? run.course?.marks : undefined}
         duration={duration}
         currentTime={currentTime}
         onSeek={setSeekTarget}
@@ -217,19 +238,33 @@ export function AnnotatePage() {
 
       <Divider />
 
-      <AnnotationControls
-        run={run}
-        events={events}
-        currentTime={currentTime}
-        onMark={handleMark}
-        onUndo={handleUndo}
-        onStepBack={handleStepBack}
-        onStepForward={handleStepForward}
-        selectedEventIdx={selectedEventIdx}
-        fps={fps}
-        fpsDetected={fpsDetected}
-        onFpsChange={setFps}
-      />
+      <TimingInputs fps={fps} fpsDetected={fpsDetected} onFpsChange={setFps}
+        slowMo={slowMo} onSlowMoChange={setSlowMo} frameMs={1000 / (fps * slowMo)} />
+
+      {run.kind === 'sprint' && run.course ? (
+        <SprintControls
+          course={run.course}
+          events={events}
+          currentTime={currentTime}
+          videoSrc={videoSrc}
+          onMark={handleMark}
+          onUndo={handleUndo}
+          onStepBack={handleStepBack}
+          onStepForward={handleStepForward}
+          onSeek={setSeekTarget}
+        />
+      ) : (
+        <AnnotationControls
+          run={run}
+          events={events}
+          currentTime={currentTime}
+          onMark={handleMark}
+          onUndo={handleUndo}
+          onStepBack={handleStepBack}
+          onStepForward={handleStepForward}
+          selectedEventIdx={selectedEventIdx}
+        />
+      )}
 
       {/* Hurdle suggestions panel */}
       {suggestions !== null && (

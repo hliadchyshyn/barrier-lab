@@ -9,7 +9,10 @@ export interface CourseSpec {
   spacing?: number | number[];  // between hurdles: one value (even) or one per gap
   hurdleHeight?: number;        // reference only
   marks: number[];              // positions of all marks (cones, lines, hurdles)
+  startType?: StartType;        // sprint only
 }
+
+export type StartType = 'blocks' | 'standing' | 'flying';
 
 export interface Calibration {
   mode: 'none' | 'marks' | 'static-homography' | 'pan-tracking';
@@ -18,6 +21,7 @@ export interface Calibration {
   slowMoFactor?: number;
   bodyMassKg?: number;
   heightM?: number;
+  windMs?: number;              // + = tailwind
 }
 
 export type EventType =

@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Button, Stack, Title, Text, Modal, TextInput, Group, FileButton } from '@mantine/core';
+import { Button, Stack, Title, Text, Modal, TextInput, Group, FileButton, SegmentedControl } from '@mantine/core';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
 import { RunCard } from './RunCard';
 import { CourseSetup, useCourseSetup } from '../course/CourseSetup';
-import type { Run } from '../../types';
+import { SprintSetup, useSprintSetup } from '../sprint/SprintSetup';
+import type { AnalysisKind, Run } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
 import { saveVideo, uploadVideoToR2 } from '../../lib/videoStorage';
 
@@ -15,22 +16,26 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState('');
+  const [kind, setKind] = useState<AnalysisKind>('hurdles');
   const courseSetup = useCourseSetup();
-  const { choice } = courseSetup;
+  const sprintSetup = useSprintSetup();
+  const ready = kind === 'sprint' ? sprintSetup.choice !== null : courseSetup.choice !== null;
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
   useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
 
   const handleCreate = async () => {
-    if (!videoFile || !name.trim() || !choice) return;
+    if (!videoFile || !name.trim() || !ready) return;
     const id = uuidv4();
-    const { discipline, course } = choice;
-    const run: Run = {
-      id, name: name.trim(), date: new Date().toISOString().slice(0, 10),
-      kind: course.hurdleCount > 0 ? 'hurdles' : 'sprint',
-      discipline, course, hurdleCount: course.hurdleCount,
-      events: [], notes: '', createdAt: Date.now(),
-    };
+    const base = { id, name: name.trim(), date: new Date().toISOString().slice(0, 10), events: [], notes: '', createdAt: Date.now() };
+    const sprint = sprintSetup.choice;
+    const hurdles = courseSetup.choice;
+    const run: Run = kind === 'sprint' && sprint
+      ? { ...base, kind: 'sprint', discipline: 'custom', hurdleCount: 0, course: sprint.course, calibration: sprint.calibration }
+      : {
+          ...base, kind: 'hurdles', discipline: hurdles!.discipline, course: hurdles!.course,
+          hurdleCount: hurdles!.course.hurdleCount,
+        };
     await addRun(run);
     await saveVideo(id, videoFile);
     uploadVideoToR2(id, videoFile).catch(err =>
@@ -67,7 +72,11 @@ export function DashboardPage() {
             value={name}
             onChange={e => setName(e.target.value)}
           />
-          <CourseSetup setup={courseSetup} />
+          <SegmentedControl value={kind} onChange={v => setKind(v as AnalysisKind)} data={[
+            { value: 'hurdles', label: t('kind.hurdles') },
+            { value: 'sprint', label: t('kind.sprint') },
+          ]} />
+          {kind === 'sprint' ? <SprintSetup setup={sprintSetup} /> : <CourseSetup setup={courseSetup} />}
           <FileButton onChange={setVideoFile} accept="video/*">
             {props => (
               <Button variant="outline" {...props}>
@@ -75,7 +84,7 @@ export function DashboardPage() {
               </Button>
             )}
           </FileButton>
-          <Button disabled={!videoFile || !name.trim() || !choice} onClick={handleCreate}>
+          <Button disabled={!videoFile || !name.trim() || !ready} onClick={handleCreate}>
             {t('dashboard.create')}
           </Button>
         </Stack>

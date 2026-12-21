@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Stack, Title, Group, Button, Textarea, Modal } from '@mantine/core';
+import { Stack, Title, Group, Button, Textarea, Modal, Center, Loader } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
@@ -10,10 +10,12 @@ import { SplitTable } from './SplitTable';
 import { VelocityChart } from './VelocityChart';
 import { ConsistencyCard } from './ConsistencyCard';
 import { EditCourseModal } from '../course/EditCourseModal';
+import { EditSprintModal } from '../sprint/EditSprintModal';
+import { SprintStats } from '../sprint/SprintStats';
 
 export function StatsPage() {
   const { runId } = useParams<{ runId: string }>();
-  const { runs, updateRun } = useRunsStore();
+  const { runs, loaded, loadAll, updateRun } = useRunsStore();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const run = runs.find(r => r.id === runId);
@@ -24,8 +26,12 @@ export function StatsPage() {
     if (run) updateRun(run.id, { notes: v });
   }, 800);
 
+  useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
+
+  if (!loaded) return <Center p="xl"><Loader /></Center>;
   if (!run) return <div>{t('common.notFound')}</div>;
 
+  const isSprint = run.kind === 'sprint';
   const stats = computeStats(run);
 
   // Personal best: mark splits that are faster than any previous run of same discipline
@@ -45,23 +51,31 @@ export function StatsPage() {
         <Group gap="xs" wrap="wrap">
           <Button variant="outline" size="sm" onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.reAnnotate')}</Button>
           <Button variant="outline" size="sm" onClick={() => navigate(`/analytics/${run.id}`)}>{t('stats.deepAnalytics')}</Button>
-          <Button variant="outline" size="sm" onClick={() => setCourseOpen(true)}>{t('course.edit')}</Button>
+          <Button variant="outline" size="sm" onClick={() => setCourseOpen(true)}>
+            {t(isSprint ? 'sprint.settings' : 'course.edit')}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => downloadCSV(runsToCSV([run]), `${run.name}-splits.csv`)}>
             {t('stats.exportCsv')}
           </Button>
         </Group>
       </Stack>
 
-      <ConsistencyCard stats={stats} />
-      <VelocityChart splits={stats.splits} />
-      <SplitTable
-        splits={splitsWithPB}
-        bestHurdleIndex={stats.bestHurdleIndex}
-        worstHurdleIndex={stats.worstHurdleIndex}
-      />
+      {isSprint ? <SprintStats run={run} /> : (
+        <>
+          <ConsistencyCard stats={stats} />
+          <VelocityChart splits={stats.splits} />
+          <SplitTable
+            splits={splitsWithPB}
+            bestHurdleIndex={stats.bestHurdleIndex}
+            worstHurdleIndex={stats.worstHurdleIndex}
+          />
+        </>
+      )}
 
-      <Modal opened={courseOpen} onClose={() => setCourseOpen(false)} title={t('course.edit')}>
-        {courseOpen && <EditCourseModal run={run} onDone={() => setCourseOpen(false)} />}
+      <Modal opened={courseOpen} onClose={() => setCourseOpen(false)} title={t(isSprint ? 'sprint.settings' : 'course.edit')}>
+        {courseOpen && (isSprint
+          ? <EditSprintModal run={run} onDone={() => setCourseOpen(false)} />
+          : <EditCourseModal run={run} onDone={() => setCourseOpen(false)} />)}
       </Modal>
 
       <Textarea
