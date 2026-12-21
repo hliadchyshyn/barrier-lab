@@ -112,3 +112,26 @@ describe('interpolateCrossing', () => {
     expect(interpolateCrossing({ t: 1, x: 500 }, { t: 1.1, x: 400 }, 300)).toBeCloseTo(1.1, 9);
   });
 });
+
+describe('marks after the speed peak (TC-13)', () => {
+  const c = sprintCourse(60, [5, 10, 20, 30, 40, 60], 'standing');
+  const times = [1.2907, 1.967, 3.1101, 4.1626, 5.184];
+  const base = [{ type: 'first-move' as const, videoTime: 0 }, ...times.map((t, i) => mark(i, t))];
+
+  it('leaves the decelerating 40–60 m split out; the fit equals the one without it', () => {
+    const slow = analyzeSprint({ course: c, events: [...base, mark(5, 7.406)] });
+    const plain = analyzeSprint({ course: c, events: base });
+    expect(slow.fitExcluded).toEqual([60]);
+    expect(slow.fitPoints).toHaveLength(5);
+    expect(slow.fit!.vmax).toBeCloseTo(plain.fit!.vmax, 9);
+    expect(slow.fit!.tau).toBeCloseTo(1.2, 3);
+  });
+
+  it('keeps a split within 1% of the top speed (frame noise, not deceleration)', () => {
+    // 40–60 m at 9.95 m/s vs the 30–40 m best ≈ 9.79 m/s: still accelerating, kept
+    const a = analyzeSprint({ course: c, events: [...base, mark(5, 5.184 + 20 / 9.95)] });
+    expect(a.fitExcluded).toEqual([]);
+    const flat = analyzeSprint({ course: c, events: [...base, mark(5, 5.184 + 20 / 9.75)] });
+    expect(flat.fitExcluded).toEqual([]);
+  });
+});

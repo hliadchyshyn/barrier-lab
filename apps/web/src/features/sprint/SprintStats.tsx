@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 import type { Run } from '../../types';
 import { formatTime } from '../../lib/compute';
 import { analyzeSprint, type SprintAnalysis } from '../../lib/sprint';
-import { fitWarnings, forceVelocityProfile } from '../../lib/sprintModel';
+import {
+  athleteInRange, fitWarnings, forceVelocityProfile, FV_RANGES, modelVelocity, outOfRange, profileWarnings,
+  type FvProfile,
+} from '../../lib/sprintModel';
 import { FvChart, SpeedCurveChart } from './SprintCharts';
 import { SprintSteps } from './SprintSteps';
 
@@ -60,12 +63,21 @@ function ModelSection({ run, a }: { run: Run; a: SprintAnalysis }) {
   if (run.course?.startType === 'flying') return <Text size="sm" c="dimmed">{t('sprint.model.flying')}</Text>;
   if (!fit) return <Text size="sm" c="dimmed">{t('sprint.model.needsMarks')}</Text>;
 
-  const warnings = fitWarnings(fit);
+  const warnings = fitWarnings(fit, a.fitPoints);
   const cal = run.calibration;
-  const canFv = warnings.length === 0 && !!cal?.bodyMassKg && !!cal?.heightM;
-  const fv = canFv
-    ? forceVelocityProfile({ vmax: fit.vmax, tau: fit.tau, massKg: cal!.bodyMassKg!, heightM: cal!.heightM!, windMs: cal?.windMs })
+  const hasAthlete = !!cal?.bodyMassKg && !!cal?.heightM;
+  const athleteOk = athleteInRange(cal?.bodyMassKg, cal?.heightM);
+  const last = a.fitPoints.reduce((p, q) => (q.t > p.t ? q : p), a.fitPoints[0]);
+  const fv = warnings.length === 0 && athleteOk
+    ? forceVelocityProfile({
+      vmax: fit.vmax, tau: fit.tau, massKg: cal!.bodyMassKg!, heightM: cal!.heightM!, windMs: cal?.windMs, until: last.t,
+    })
     : null;
+  const args = {
+    r2: fit.r2.toFixed(3), tau: fit.tau.toFixed(2), n: a.fitPoints.length, x: last.x,
+    pct: Math.round((modelVelocity(last.t, fit.vmax, fit.tau) / fit.vmax) * 100),
+    excluded: a.fitExcluded.join(', '),
+  };
 
   return (
     <Stack gap="sm">
@@ -77,28 +89,46 @@ function ModelSection({ run, a }: { run: Run; a: SprintAnalysis }) {
         <Tile label="R²" value={fit.r2.toFixed(4)} />
       </SimpleGrid>
       <Text size="xs" c="dimmed">{t(a.fitFrom === 'first-move' ? 'sprint.model.fromFirstMove' : 'sprint.model.fromGun')}</Text>
+      {a.fitExcluded.length > 0 && <Text size="xs" c="dimmed">{t('sprint.model.excluded', args)}</Text>}
 
       {warnings.length > 0 && (
         <Alert color="orange" title={t('sprint.fv.unreliable')}>
-          {warnings.map(w => <Text key={w} size="sm">{t(`sprint.fv.warning.${w}`, { r2: fit.r2.toFixed(3), tau: fit.tau.toFixed(2) })}</Text>)}
+          {warnings.map(w => <Text key={w} size="sm">{t(`sprint.fv.warning.${w}`, args)}</Text>)}
         </Alert>
       )}
-      {warnings.length === 0 && !fv && <Text size="sm" c="dimmed">{t('sprint.fv.needsAthlete')}</Text>}
-      {fv && (
-        <>
-          <Title order={4}>{t('sprint.fv.title')}</Title>
-          <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">
-            <Tile label="F0" value={`${fv.f0.toFixed(2)} N/kg`} />
-            <Tile label="V0" value={`${fv.v0.toFixed(2)} ${t('stats.speed')}`} />
-            <Tile label="Pmax" value={`${fv.pmax.toFixed(1)} W/kg`} />
-            <Tile label={t('sprint.fv.sfv')} value={fv.sfv.toFixed(3)} />
-            <Tile label="RFmax" value={`${fv.rfMax.toFixed(1)} %`} />
-            <Tile label="DRF" value={`${fv.drf.toFixed(2)} %`} />
-          </SimpleGrid>
-          <FvChart profile={fv} />
-        </>
-      )}
+      {warnings.length === 0 && !hasAthlete && <Text size="sm" c="dimmed">{t('sprint.fv.needsAthlete')}</Text>}
+      {warnings.length === 0 && hasAthlete && !athleteOk && <Text size="sm" c="dimmed">{t('sprint.fv.athleteRange')}</Text>}
+      {fv && <FvSection fv={fv} checks={profileWarnings(fit, a.fitPoints, fv)} args={args} />}
     </Stack>
+  );
+}
+
+function FvSection({ fv, checks, args }: { fv: FvProfile; checks: string[]; args: Record<string, string | number> }) {
+  const { t } = useTranslation();
+  const off = new Set(outOfRange(fv));
+  const range = (k: keyof typeof FV_RANGES) => (off.has(k) ? t('sprint.fv.range', { lo: FV_RANGES[k][0], hi: FV_RANGES[k][1] }) : undefined);
+  return (
+    <>
+      <Title order={4}>{t('sprint.fv.title')}</Title>
+      {checks.length > 0 && (
+        <Alert color="yellow" title={t('sprint.fv.checkTitle')}>
+          {checks.map(w => (
+            <Text key={w} size="sm">
+              {t(`sprint.fv.check.${w}`, { ...args, list: [...off].map(k => t(`sprint.fv.name.${k}`)).join(', ') })}
+            </Text>
+          ))}
+        </Alert>
+      )}
+      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">
+        <Tile label="F0" value={`${fv.f0.toFixed(2)} N/kg`} hint={range('f0')} />
+        <Tile label="V0" value={`${fv.v0.toFixed(2)} ${t('stats.speed')}`} hint={range('v0')} />
+        <Tile label="Pmax" value={`${fv.pmax.toFixed(1)} W/kg`} hint={range('pmax')} />
+        <Tile label={t('sprint.fv.sfv')} value={fv.sfv.toFixed(3)} />
+        <Tile label="RFmax" value={`${fv.rfMax.toFixed(1)} %`} hint={range('rfMax')} />
+        <Tile label="DRF" value={`${fv.drf.toFixed(2)} %·s/m`} hint={range('drf')} />
+      </SimpleGrid>
+      <FvChart profile={fv} />
+    </>
   );
 }
 

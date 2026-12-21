@@ -569,5 +569,22 @@
   "advice.text": "Advice",
   "advice.add": "Add rule",
   "advice.delete": "Delete rule",
-  "advice.saveFailed": "Could not save: needs a connection."
+  "advice.saveFailed": "Could not save: needs a connection.",
+
+  "sprint.model.excluded": "Marks after the speed peak ({{excluded}} m) are left out of the model: it describes acceleration only.",
+  "sprint.fv.warning.splits": "The F-v profile needs at least 4 marks after the start, there are {{n}}.",
+  "sprint.fv.warning.order": "Mark times do not increase with distance. Check that every mark is set on its own frame.",
+  "sprint.fv.athleteRange": "The F-v profile is computed for 30–200 kg and 1.2–2.3 m: outside these limits the body-area formula is untested.",
+  "sprint.fv.checkTitle": "Check the marking",
+  "sprint.fv.check.fewSplits": "Only {{n}} marks: 5–6 splits are recommended for an accurate profile.",
+  "sprint.fv.check.shortDistance": "The last mark is at {{x}} m: 30–40 m are recommended for the profile.",
+  "sprint.fv.check.lowFit": "R² = {{r2}} is below 0.999: one of the marks is probably off its frame.",
+  "sprint.fv.check.plateau": "At the last mark the speed is only {{pct}}% of vmax: the distance is too short, vmax and V0 are extrapolated.",
+  "sprint.fv.check.outOfRange": "{{list}} outside the usual range (physically active to elite, after Morin). The most common cause is a late start: check the first-movement frame. A high R² does not rule this out.",
+  "sprint.fv.range": "usually {{lo}}…{{hi}}",
+  "sprint.fv.name.f0": "F0",
+  "sprint.fv.name.v0": "V0",
+  "sprint.fv.name.pmax": "Pmax",
+  "sprint.fv.name.rfMax": "RFmax",
+  "sprint.fv.name.drf": "DRF"
 }

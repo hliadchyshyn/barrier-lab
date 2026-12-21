@@ -58,14 +58,14 @@ export function SpeedCurveChart({ analysis }: SpeedProps) {
 /** Horizontal force (N/kg) vs velocity over the acceleration, with the F0–V0 regression line. */
 export function FvChart({ profile }: { profile: FvProfile }) {
   const { t } = useTranslation();
-  const curve = profile.samples.filter((_, i) => i % 5 === 0).map(s => ({ x: s.v, f: s.f }));
+  const curve = profile.samples.map(s => ({ x: s.v, f: s.f }));
   const line = [{ x: 0, f: profile.f0 }, { x: profile.v0, f: 0 }];
   return (
     <ResponsiveContainer width="100%" height={220}>
       <ComposedChart margin={{ top: 8, right: 12, bottom: 4, left: -12 }}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis type="number" dataKey="x" unit={` ${t('stats.speed')}`} domain={[0, Math.ceil(profile.v0)]} />
-        <YAxis type="number" dataKey="f" domain={[0, Math.ceil(profile.f0)]} />
+        <YAxis type="number" dataKey="f" domain={[0, (max: number) => Math.ceil(max)]} />
         <Tooltip formatter={v => `${Number(v).toFixed(2)} N/kg`} labelFormatter={v => `${Number(v).toFixed(2)} ${t('stats.speed')}`} />
         <Line data={line} dataKey="f" dot={false} stroke="var(--mantine-color-dark-3)" strokeDasharray="6 4" isAnimationActive={false} />
         <Line data={curve} dataKey="f" dot={false} stroke={MODEL_COLOR} strokeWidth={2} isAnimationActive={false} />
