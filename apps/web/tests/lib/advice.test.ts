@@ -16,7 +16,7 @@ describe('advice', () => {
     expect(runMetrics(hurdles('110m-hurdles')).clearanceTime).toBeCloseTo(0.4, 9);
   });
 
-  it('compares clearance with the elite reference without a verdict, senior 110 m H and 100 m H only', () => {
+  it('compares clearance with the elite reference without a verdict, by senior hurdle geometry', () => {
     const run = hurdles('110m-hurdles');
     const [c] = eliteComparisons(run, runMetrics(run));
     expect(c).toMatchObject({ metric: 'clearanceTime', value: expect.closeTo(0.4, 9), ref: { mean: 0.33, sd: 0.02 } });
@@ -25,7 +25,26 @@ describe('advice', () => {
     const u18 = hurdles('110m-hurdles', 0.914);
     expect(eliteComparisons(u18, runMetrics(u18))).toEqual([]); // the reference is for 1.067 m hurdles
     expect(eliteComparisons(hurdles('100m-hurdles'), { clearanceTime: 0.3 })[0].ref).toEqual({ mean: 0.28, sd: 0.02 });
-    expect(eliteComparisons(hurdles('60m-hurdles-men'), { clearanceTime: 0.3 })).toEqual([]);
+    // 60 m H shares the height and spacing of 110 m H / 100 m H
+    expect(eliteComparisons(hurdles('60m-hurdles-men'), { clearanceTime: 0.3 })[0]).toMatchObject({ ref: { mean: 0.33 }, note: 'h6' });
+    expect(eliteComparisons(hurdles('60m-hurdles-women'), { clearanceTime: 0.3 })[0].ref.mean).toBe(0.28);
+    expect(eliteComparisons(hurdles('60m-hurdles'), { clearanceTime: 0.3 })).toEqual([]); // legacy: sex and geometry unknown
+    expect(eliteComparisons(hurdles('400m-hurdles-men'), { clearanceTime: 0.3 })).toEqual([]);
+  });
+
+  it('shot put: elite references by shot mass, national-level ones for the glide only', () => {
+    const put = (massKg: number, technique: 'glide' | 'rotational'): Run => ({
+      ...hurdles('custom'), kind: 'shotput', events: [], calibration: { mode: 'none', fps: 30 }, shot: { technique, hand: 'R', massKg },
+    });
+    const m = { v0: 12.1, releaseAngle: 35, releaseHeight: 2.1 };
+    const men = eliteComparisons(put(7.26, 'rotational'), m);
+    expect(men.map(c => [c.population, c.metric, c.ref.mean])).toEqual([
+      ['wc09Men', 'v0', 13.83], ['wc09Men', 'releaseAngle', 36.0], ['wc09Men', 'releaseHeight', 2.23],
+    ]);
+    expect(men[0].value).toBe(12.1); // release parameters do not depend on a single frame
+    expect(eliteComparisons(put(7.26, 'glide'), m).map(c => c.population)).toContain('idnMen');
+    expect(eliteComparisons(put(4, 'glide'), m).filter(c => c.metric === 'v0').map(c => c.ref.mean)).toEqual([13.3, 9.92]);
+    expect(eliteComparisons(put(5, 'glide'), m)).toEqual([]); // youth shot: no reference
   });
 
   it('needs 60 real frames per second: at 30 one frame (33 ms) is more than the reference SD', () => {
