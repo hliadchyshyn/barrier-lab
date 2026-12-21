@@ -1,311 +1,188 @@
-import { useRef, useState, useCallback } from 'react';
-import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
-import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
-import { detectHurdlePhase, type HurdlePhase } from './angleConfig';
-import { computeAngles, type PoseAngles, type FrameSize } from '../../lib/poseMath';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { db } from '../../db';
+import { DEFAULT_CUTOFF_HZ } from '../../lib/poseFilter';
+import { defaultPick, poseAt, type RawPoseFrame } from '../../lib/athleteTrack';
+import type { FrameSize } from '../../lib/poseMath';
+import { derivePoseSeries, frameAtTime } from './pose/derive';
+import type { PoseModel, WorkerIn, WorkerOut } from './pose/protocol';
 
-export type { HurdlePhase, PoseAngles };
+export type { FrameAnalysis, TimedContact } from './pose/derive';
+export type { HurdlePhase } from './angleConfig';
+export type { PoseAngles } from '../../lib/poseMath';
+export type { PoseModel } from './pose/protocol';
+export { frameAtTime } from './pose/derive';
+export type NormalizedLandmark = { x: number; y: number; z?: number; visibility?: number };
 
-export interface NormalizedLandmark {
-  x: number;
-  y: number;
-  z: number;
-  visibility?: number;
-}
+const NUM_POSES = 4;
+const FALLBACK_RATE = 0.25;
+const MODEL_KEY = 'barrier-lab.poseModel';
+const cacheKey = (model: PoseModel) => `pose_landmarker_${model}/float16/1`;
 
-export interface FrameAnalysis {
-  time: number;
-  angles: PoseAngles;
-  phase: HurdlePhase;
-  rawPhase: HurdlePhase;
-  landmarks: NormalizedLandmark[];
-}
+type Status = 'idle' | 'loading' | 'analyzing';
 
-interface RawVideoFrame {
-  time: number;
-  athletes: NormalizedLandmark[][];
-}
-
-function seekTo(video: HTMLVideoElement, time: number): Promise<void> {
-  return new Promise((resolve) => {
-    const handler = () => {
-      video.removeEventListener('seeked', handler);
-      resolve();
+/** Plays [start, end] at 0.25× and hands every presented frame to `onFrame` (rVFC); used when WebCodecs cannot decode. */
+async function grabFrames(video: HTMLVideoElement, start: number, end: number, isCancelled: () => boolean,
+  onFrame: (bitmap: ImageBitmap, time: number) => Promise<void>): Promise<void> {
+  if (!('requestVideoFrameCallback' in video)) throw new Error('requestVideoFrameCallback unsupported');
+  const saved = { time: video.currentTime, rate: video.playbackRate, muted: video.muted };
+  video.pause();
+  video.currentTime = start;
+  await new Promise(r => video.addEventListener('seeked', r, { once: true }));
+  video.playbackRate = FALLBACK_RATE;
+  video.muted = true;
+  let busy = false;
+  await new Promise<void>((resolve, reject) => {
+    const step = (_now: number, meta: VideoFrameCallbackMetadata) => {
+      if (isCancelled() || meta.mediaTime > end || video.ended) { resolve(); return; }
+      if (!busy) {
+        busy = true; // a frame that arrives while the worker is busy is skipped
+        createImageBitmap(video).then(b => onFrame(b, meta.mediaTime)).catch(reject).finally(() => { busy = false; });
+      }
+      video.requestVideoFrameCallback(step);
     };
-    video.addEventListener('seeked', handler);
-    video.currentTime = time;
+    video.requestVideoFrameCallback(step);
+    video.play().catch(reject);
   });
+  video.pause();
+  Object.assign(video, { playbackRate: saved.rate, muted: saved.muted, currentTime: saved.time });
 }
 
-// Smooth detected phases using a sliding window majority vote
-function applyTemporalSmoothing(frames: FrameAnalysis[]): FrameAnalysis[] {
-  const HALF_WINDOW = 2;
-  return frames.map((frame, i) => {
-    const start = Math.max(0, i - HALF_WINDOW);
-    const end = Math.min(frames.length, i + HALF_WINDOW + 1);
-    const counts: Record<HurdlePhase, number> = {
-      approach: 0, clearance: 0, descent: 0, running: 0,
-    };
-    for (let j = start; j < end; j++) counts[frames[j].rawPhase]++;
-    const dominantPhase = (Object.entries(counts) as [HurdlePhase, number][])
-      .sort((a, b) => b[1] - a[1])[0][0];
-    return { ...frame, phase: dominantPhase };
-  });
-}
-
-// Find the closest analyzed frame to a given time
-export function frameAtTime(frames: FrameAnalysis[], time: number): FrameAnalysis | null {
-  if (frames.length === 0) return null;
-  let closest = frames[0];
-  let minDiff = Math.abs(frames[0].time - time);
-  for (const f of frames) {
-    const diff = Math.abs(f.time - time);
-    if (diff < minDiff) { minDiff = diff; closest = f; }
-  }
-  return minDiff < 0.3 ? closest : null;
-}
-
-function computeCentroid(pts: NormalizedLandmark[]): { x: number; y: number } {
-  if (pts.length === 0) return { x: 0.5, y: 0.5 };
-  const x = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-  const y = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-  return { x, y };
-}
-
-function findClosestAthlete(
-  athletes: NormalizedLandmark[][],
-  target: { x: number; y: number },
-): number {
-  let best = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < athletes.length; i++) {
-    const c = computeCentroid(athletes[i]);
-    const d = Math.hypot(c.x - target.x, c.y - target.y);
-    if (d < bestDist) { best = i; bestDist = d; }
-  }
-  return best;
-}
-
-function frameSize(video: HTMLVideoElement): FrameSize {
-  return { width: video.videoWidth || 1, height: video.videoHeight || 1 };
-}
-
-function deriveFramesForAthlete(
-  rawData: RawVideoFrame[],
-  startAthleteIdx: number,
-  size: FrameSize,
-): FrameAnalysis[] {
-  let lastCentroid: { x: number; y: number } | null = null;
-  const rawFrames: FrameAnalysis[] = [];
-
-  for (const { time, athletes } of rawData) {
-    if (athletes.length === 0) continue;
-    const idx = lastCentroid === null
-      ? Math.min(startAthleteIdx, athletes.length - 1)
-      : findClosestAthlete(athletes, lastCentroid);
-    const pts = athletes[idx];
-    lastCentroid = computeCentroid(pts);
-    const computed = computeAngles(pts, size);
-    const rawPhase = detectHurdlePhase(pts, computed);
-    rawFrames.push({ time, angles: computed, phase: rawPhase, rawPhase, landmarks: pts });
-  }
-
-  return applyTemporalSmoothing(rawFrames);
-}
-
-const ANALYSIS_INTERVAL = 0.12;
-
-export function usePose() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const landmarkerRef = useRef<any>(null);
-  const allLandmarksRef = useRef<NormalizedLandmark[][] | null>(null);
-  const cancelAnalysisRef = useRef(false);
-  const rawVideoDataRef = useRef<RawVideoFrame[]>([]);
-  const frameSizeRef = useRef<FrameSize>({ width: 1, height: 1 });
-
-  const [loading, setLoading] = useState(false);
-  const [allLandmarks, setAllLandmarks] = useState<NormalizedLandmark[][] | null>(null);
-  const [selectedPoseIdx, setSelectedPoseIdx] = useState(0);
-  const [angles, setAngles] = useState<PoseAngles | null>(null);
-  const [phase, setPhase] = useState<HurdlePhase | null>(null);
+export function usePose(runId: string | undefined) {
+  const workerRef = useRef<Worker | null>(null);
+  const cancelRef = useRef(false);
+  const [model, setModelState] = useState<PoseModel>(() => (localStorage.getItem(MODEL_KEY) as PoseModel) || 'lite');
+  const [cutoffHz, setCutoffHz] = useState(DEFAULT_CUTOFF_HZ);
+  const [raw, setRaw] = useState<RawPoseFrame[]>([]);
+  const [size, setSize] = useState<FrameSize>({ width: 1, height: 1 });
+  const [range, setRange] = useState<[number, number] | null>(null);
+  const [pick, setPick] = useState<{ frame: number; pose: number } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [status, setStatus] = useState<Status>('idle');
+  const [progress, setProgress] = useState(0);
+  const [delegate, setDelegate] = useState<'GPU' | 'CPU' | null>(null);
+  const [fallback, setFallback] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [videoFrames, setVideoFrames] = useState<FrameAnalysis[]>([]);
-  const [isAnalyzingVideo, setIsAnalyzingVideo] = useState(false);
-  const [analysisProgress, setAnalysisProgress] = useState(0);
-  const [videoAthletesCount, setVideoAthletesCount] = useState(0);
+  const setModel = useCallback((m: PoseModel) => { localStorage.setItem(MODEL_KEY, m); setModelState(m); }, []);
 
-  const landmarks = allLandmarks?.[selectedPoseIdx] ?? null;
+  // Restore a cached analysis for this run and model
+  useEffect(() => {
+    if (!runId) return;
+    let live = true;
+    db.poseCache.get([runId, cacheKey(model)]).then(entry => {
+      if (!live) return;
+      const frames = (entry?.frames ?? []) as RawPoseFrame[];
+      setRaw(frames);
+      setSize(entry?.size ?? { width: 1, height: 1 });
+      setRange(entry?.range ?? null);
+      setPick(defaultPick(frames));
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [runId, model]);
 
-  const ensureLoaded = useCallback(async () => {
-    if (landmarkerRef.current) return landmarkerRef.current;
-    setLoading(true);
+  useEffect(() => () => workerRef.current?.terminate(), []);
+
+  const worker = useCallback(() => {
+    workerRef.current ??= new Worker(new URL('./pose/poseWorker.ts', import.meta.url), { type: 'module' });
+    return workerRef.current;
+  }, []);
+
+  /** Runs the worker until done; `send` starts it, frames are collected as they arrive. */
+  const runWorker = useCallback((start: WorkerIn | null, onFrame: (f: RawPoseFrame) => void, onMeta: (m: Extract<WorkerOut, { type: 'meta' }>) => void) =>
+    new Promise<'done' | 'unsupported'>((resolve, reject) => {
+      const w = worker();
+      w.onmessage = (e: MessageEvent<WorkerOut>) => {
+        const m = e.data;
+        if (m.type === 'ready') { setDelegate(m.delegate); setStatus('analyzing'); }
+        else if (m.type === 'meta') onMeta(m);
+        else if (m.type === 'frame') onFrame(m.frame);
+        else if (m.type === 'done') resolve('done');
+        else if (m.type === 'unsupported') resolve('unsupported');
+        else reject(new Error(m.message));
+      };
+      if (start) w.postMessage(start);
+    }), [worker]);
+
+  const analyzeRange = useCallback(async (video: HTMLVideoElement, src: string, start: number, end: number) => {
+    cancelRef.current = false;
+    setStatus('loading');
+    setProgress(0);
     setError(null);
+    setPicking(false);
+    const frames: RawPoseFrame[] = [];
+    let total = 0;
+    let frameSize: FrameSize = { width: video.videoWidth || 1, height: video.videoHeight || 1 };
+    const init = { model, numPoses: NUM_POSES };
+    const collect = (f: RawPoseFrame) => {
+      frames.push(f);
+      if (total) setProgress(Math.min(1, frames.length / total));
+    };
     try {
-      const { PoseLandmarker } = await import('@mediapipe/tasks-vision');
-      // WASM is bundled from the installed package, so its version always matches the JS API
-      landmarkerRef.current = await PoseLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
-        baseOptions: {
-          modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-          delegate: 'CPU',
-        },
-        runningMode: 'IMAGE',
-        numPoses: 8,
+      let outcome = await runWorker({ type: 'video', init, url: src, start, end }, collect, m => {
+        total = m.total;
+        frameSize = { width: m.width, height: m.height };
       });
-      return landmarkerRef.current;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load pose model');
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const detectOnFrame = useCallback(async (video: HTMLVideoElement) => {
-    const lm = await ensureLoaded();
-    if (!lm) return;
-    try {
-      const result = lm.detect(video);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const allPts: NormalizedLandmark[][] = (result.landmarks as any[]).filter(
-        (pts: NormalizedLandmark[]) => pts && pts.length >= 29,
-      );
-      if (allPts.length === 0) {
-        allLandmarksRef.current = null;
-        setAllLandmarks(null);
-        setAngles(null);
-        setPhase(null);
-        setError('No pose detected in frame');
-        return;
+      if (outcome === 'unsupported' && !cancelRef.current) {
+        setFallback(true);
+        setStatus('analyzing');
+        const fps = 30; // only for the progress estimate
+        total = Math.max(1, Math.round((end - start) * fps));
+        await grabFrames(video, start, end, () => cancelRef.current, (bitmap, time) => new Promise<void>((resolve, reject) => {
+          runWorker(null, f => { collect(f); resolve(); }, () => undefined).catch(reject);
+          worker().postMessage({ type: 'bitmap', init, bitmap, time } satisfies WorkerIn, [bitmap]);
+        }));
+        outcome = 'done';
       }
-      allLandmarksRef.current = allPts;
-      frameSizeRef.current = frameSize(video);
-      setError(null);
-      setAllLandmarks(allPts);
-      setSelectedPoseIdx(0);
-      const computed = computeAngles(allPts[0], frameSizeRef.current);
-      setAngles(computed);
-      setPhase(detectHurdlePhase(allPts[0], computed));
+      if (cancelRef.current) return;
+      frames.sort((a, b) => a.time - b.time);
+      setRaw(frames);
+      setSize(frameSize);
+      setRange([start, end]);
+      setPick(defaultPick(frames));
+      if (!frames.some(f => f.poses.length)) setError('noPose');
+      if (runId) await db.poseCache.put({ runId, modelVersion: cacheKey(model), frames, createdAt: Date.now(), range: [start, end], size: frameSize });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Detection failed');
-    }
-  }, [ensureLoaded]);
-
-  const analyzeVideo = useCallback(async (video: HTMLVideoElement) => {
-    const lm = await ensureLoaded();
-    if (!lm) return;
-
-    const duration = video.duration;
-    if (!duration || !isFinite(duration)) return;
-
-    cancelAnalysisRef.current = false;
-    setIsAnalyzingVideo(true);
-    setAnalysisProgress(0);
-    setVideoFrames([]);
-    rawVideoDataRef.current = [];
-
-    const times: number[] = [];
-    for (let t = 0; t < duration; t += ANALYSIS_INTERVAL) {
-      times.push(parseFloat(t.toFixed(3)));
-    }
-
-    const rawData: RawVideoFrame[] = [];
-
-    const wasPlaying = !video.paused;
-    if (wasPlaying) video.pause();
-    const savedTime = video.currentTime;
-
-    try {
-      for (let i = 0; i < times.length; i++) {
-        if (cancelAnalysisRef.current) break;
-
-        await seekTo(video, times[i]);
-
-        try {
-          const result = lm.detect(video);
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const allPts: NormalizedLandmark[][] = (result.landmarks as any[]).filter(
-            (pts: NormalizedLandmark[]) => pts && pts.length >= 29,
-          );
-          if (allPts.length > 0) {
-            rawData.push({ time: times[i], athletes: allPts });
-          }
-        } catch { /* skip undetectable frame */ }
-
-        setAnalysisProgress((i + 1) / times.length);
-      }
+      setError(e instanceof Error ? e.message : String(e));
+      workerRef.current?.terminate();
+      workerRef.current = null;
     } finally {
-      await seekTo(video, savedTime);
-      if (wasPlaying) video.play().catch(() => undefined);
-      setIsAnalyzingVideo(false);
+      setStatus('idle');
     }
-
-    if (rawData.length === 0) {
-      setError('No poses detected in video');
-      return;
-    }
-
-    rawVideoDataRef.current = rawData;
-    frameSizeRef.current = frameSize(video);
-    const maxAthletes = rawData.reduce((max, f) => Math.max(max, f.athletes.length), 0);
-    setVideoAthletesCount(maxAthletes);
-
-    const smoothed = deriveFramesForAthlete(rawData, 0, frameSizeRef.current);
-    setVideoFrames(smoothed);
-  }, [ensureLoaded]);
-
-  // Re-derive the video phase timeline for a different athlete lane
-  const selectVideoAthlete = useCallback((athleteIdx: number) => {
-    const rawData = rawVideoDataRef.current;
-    if (rawData.length === 0) return;
-    const smoothed = deriveFramesForAthlete(rawData, athleteIdx, frameSizeRef.current);
-    setVideoFrames(smoothed);
-  }, []);
+  }, [model, runId, runWorker, worker]);
 
   const cancelAnalysis = useCallback(() => {
-    cancelAnalysisRef.current = true;
+    cancelRef.current = true;
+    workerRef.current?.postMessage({ type: 'cancel' } satisfies WorkerIn);
   }, []);
 
-  const selectPose = useCallback((idx: number) => {
-    const pts = allLandmarksRef.current?.[idx];
-    setSelectedPoseIdx(idx);
-    if (pts) {
-      const computed = computeAngles(pts, frameSizeRef.current);
-      setAngles(computed);
-      setPhase(detectHurdlePhase(pts, computed));
-    } else {
-      setAngles(null);
-      setPhase(null);
-    }
-  }, []);
+  const series = useMemo(
+    () => (pick && raw.length ? derivePoseSeries(raw, pick, size, cutoffHz) : { frames: [], contacts: [], fps: 0 }),
+    [raw, pick, size, cutoffHz],
+  );
 
-  const clearPose = useCallback(() => {
-    allLandmarksRef.current = null;
-    setAllLandmarks(null);
-    setAngles(null);
-    setPhase(null);
-    setSelectedPoseIdx(0);
-    setError(null);
-  }, []);
+  /** Picks the athlete under a tap (normalized frame coordinates) on the frame shown at `time`. */
+  const pickAt = useCallback((time: number, point: { x: number; y: number }) => {
+    const shown = frameAtTime(raw, time);
+    if (!shown) return; // outside the analysed clip: keep waiting for a tap
+    const frame = raw.indexOf(shown);
+    const pose = poseAt(shown.poses, point);
+    if (pose >= 0) setPick({ frame, pose });
+    setPicking(false);
+  }, [raw]);
 
   return {
-    detectOnFrame,
-    analyzeVideo,
-    cancelAnalysis,
-    clearPose,
-    selectPose,
-    selectVideoAthlete,
-    loading,
-    allLandmarks,
-    landmarks,
-    selectedPoseIdx,
-    angles,
-    phase,
-    videoFrames,
-    isAnalyzingVideo,
-    analysisProgress,
-    videoAthletesCount,
-    error,
+    model, setModel, cutoffHz, setCutoffHz,
+    analyzeRange, cancelAnalysis,
+    isLoadingModel: status === 'loading',
+    isAnalyzingVideo: status !== 'idle',
+    analysisProgress: progress,
+    delegate, fallback, error,
+    range, size,
+    rawFrames: raw,
+    videoFrames: series.frames,
+    contacts: series.contacts,
+    fps: series.fps,
+    hasManyAthletes: raw.some(f => f.poses.length > 1),
+    picking, setPicking, pickAt,
   };
 }

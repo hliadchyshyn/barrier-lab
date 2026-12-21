@@ -59,3 +59,23 @@ describe('version 3 migration', () => {
     await Dexie.delete(name);
   });
 });
+
+describe('version 4 migration', () => {
+  it('keeps v3 runs and pose cache, adds an empty drafts table', async () => {
+    const { default: Dexie } = await import('dexie');
+    const { BarrierLabDB } = await import('../../src/db/schema');
+    const name = 'migration-v4-test-db';
+    const v3 = new Dexie(name);
+    v3.version(3).stores({ runs: 'id, date, createdAt, kind', poseCache: '[runId+modelVersion], runId' });
+    await v3.table('runs').put({ ...sampleRun, id: 'v3-1', kind: 'sprint' });
+    v3.close();
+
+    const upgraded = new BarrierLabDB(name);
+    expect((await upgraded.runs.get('v3-1'))?.kind).toBe('sprint');
+    expect(await upgraded.drafts.count()).toBe(0);
+    await upgraded.drafts.put({ runId: 'v3-1', events: [{ type: 'start', videoTime: 1 }], savedAt: 1 });
+    expect((await upgraded.drafts.get('v3-1'))?.events).toHaveLength(1);
+    upgraded.close();
+    await Dexie.delete(name);
+  });
+});

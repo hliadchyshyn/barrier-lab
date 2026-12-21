@@ -33,8 +33,13 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
-        // shortcut: pose WASM (11 MB) is not precached; offline model+WASM caching comes with the pose pipeline stage
-        globIgnores: ['**/*.wasm'],
+        // Pose WASM (11 MB) and models (6–30 MB) are too big to precache: cached on first use instead
+        globIgnores: ['**/*.wasm', 'models/**'],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname.startsWith('/models/') || url.pathname.endsWith('.wasm'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'pose-assets', expiration: { maxEntries: 8 } },
+        }],
       },
     }),
   ],

@@ -1,6 +1,7 @@
 import { Box, Tooltip } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { HurdleEvent } from '../../types';
+import { slotShortLabel } from './SlotChips';
 
 interface Props {
   events: HurdleEvent[];
@@ -12,11 +13,15 @@ interface Props {
   marks?: number[]; // sprint: positions (m) for mark labels
 }
 
+const contact = (e: HurdleEvent) => e.type === 'touchdown' || e.type === 'toeoff';
+
 function eventColor(e: HurdleEvent) {
   if (e.type === 'start')  return 'green';
   if (e.type === 'finish') return 'red';
   if (e.type === 'mark')   return 'teal';
   if (e.type === 'first-move') return 'gray';
+  if (e.type === 'touchdown') return 'grape';
+  if (e.type === 'toeoff') return 'grape.3';
   return 'blue';
 }
 
@@ -24,13 +29,7 @@ export function EventTimeline({ events, duration, currentTime, onSeek, selectedE
   const { t } = useTranslation();
   const pct = duration > 0 ? (currentTime / duration) * 100 : 0;
 
-  function eventLabel(e: HurdleEvent) {
-    if (e.type === 'start')  return t('event.start');
-    if (e.type === 'finish') return t('event.finish');
-    if (e.type === 'mark') return `${marks?.[e.markIndex ?? -1] ?? '?'} ${t('unit.m')}`;
-    if (e.type === 'first-move') return t('event.firstMove');
-    return `H${e.hurdleIndex}`;
-  }
+  const eventLabel = (e: HurdleEvent) => slotShortLabel(e, t, marks);
 
   return (
     <Box pos="relative" h={32} bg="gray.1" style={{ borderRadius: 4, overflow: 'visible' }}>
@@ -46,11 +45,12 @@ export function EventTimeline({ events, duration, currentTime, onSeek, selectedE
         return (
           <Tooltip key={i} label={hint}>
             <Box
-              pos="absolute" top="4px" w={16} h={24}
+              // foot contacts come every ~0.25 s: thin low ticks so they do not hide the main marks
+              pos="absolute" top={contact(evt) ? '18px' : '4px'} w={contact(evt) ? 4 : 16} h={contact(evt) ? 10 : 24}
               bg={eventColor(evt)}
               title={eventLabel(evt)}
               style={{
-                left: `calc(${left}% - 8px)`,
+                left: `calc(${left}% - ${contact(evt) ? 2 : 8}px)`,
                 borderRadius: 3,
                 cursor: 'pointer',
                 zIndex: 2,

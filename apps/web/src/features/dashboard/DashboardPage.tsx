@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Button, Stack, Title, Text, Modal, TextInput, Group, FileButton, SegmentedControl } from '@mantine/core';
+import { Affix, Button, Stack, Title, Text, Modal, TextInput, Group, FileButton, SegmentedControl } from '@mantine/core';
+import { BOTTOM_NAV_HEIGHT } from '../../components/Layout';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
@@ -51,7 +52,7 @@ export function DashboardPage() {
     <Stack>
       <Group justify="space-between" wrap="nowrap">
         <Title order={2}>{t('dashboard.title')}</Title>
-        <Button onClick={() => setModalOpen(true)} size="sm" style={{ flexShrink: 0 }}>
+        <Button onClick={() => setModalOpen(true)} size="sm" style={{ flexShrink: 0 }} visibleFrom="sm">
           {t('dashboard.newRun')}
         </Button>
       </Group>
@@ -63,6 +64,13 @@ export function DashboardPage() {
       {runs.map(run => (
         <RunCard key={run.id} run={run} onDelete={() => deleteRun(run.id)} />
       ))}
+
+      {/* Phone: floating button above the bottom tabs */}
+      <Affix position={{ bottom: `calc(${BOTTOM_NAV_HEIGHT + 16}px + env(safe-area-inset-bottom))`, right: 16 }} hiddenFrom="sm">
+        <Button size="lg" radius="xl" onClick={() => setModalOpen(true)} style={{ boxShadow: 'var(--mantine-shadow-md)' }}>
+          {t('dashboard.newRun')}
+        </Button>
+      </Affix>
 
       <Modal opened={modalOpen} onClose={() => setModalOpen(false)} title={t('dashboard.modalTitle')}>
         <Stack>

@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AuthGuard } from './components/AuthGuard';
@@ -5,12 +6,15 @@ import { AdminGuard } from './components/AdminGuard';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
-import { AnnotatePage } from './features/annotate/AnnotatePage';
-import { StatsPage } from './features/stats/StatsPage';
-import { AnalyticsPage } from './features/analytics/AnalyticsPage';
-import { TrendsPage } from './features/trends/TrendsPage';
-import { ComparePage } from './features/compare/ComparePage';
-import { AdminPage } from './features/admin/AdminPage';
+
+// Everything past the first screen loads on demand (charts, pose model, admin)
+const AnnotatePage  = lazy(() => import('./features/annotate/AnnotatePage').then(m => ({ default: m.AnnotatePage })));
+const StatsPage     = lazy(() => import('./features/stats/StatsPage').then(m => ({ default: m.StatsPage })));
+const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage').then(m => ({ default: m.AnalyticsPage })));
+const TrendsPage    = lazy(() => import('./features/trends/TrendsPage').then(m => ({ default: m.TrendsPage })));
+const ComparePage   = lazy(() => import('./features/compare/ComparePage').then(m => ({ default: m.ComparePage })));
+const AdminPage     = lazy(() => import('./features/admin/AdminPage').then(m => ({ default: m.AdminPage })));
+const ProfilePage   = lazy(() => import('./features/profile/ProfilePage').then(m => ({ default: m.ProfilePage })));
 
 export const router = createBrowserRouter([
   { path: '/login',    element: <LoginPage /> },
@@ -26,6 +30,7 @@ export const router = createBrowserRouter([
         { path: '/analytics/:runId', element: <AnalyticsPage /> },
         { path: '/trends',           element: <TrendsPage /> },
         { path: '/compare',          element: <ComparePage /> },
+        { path: '/profile',          element: <ProfilePage /> },
         { path: '/admin',            element: <AdminGuard><AdminPage /></AdminGuard> },
       ],
     }],
