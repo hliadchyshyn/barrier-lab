@@ -10,6 +10,7 @@ export interface Slot {
 /** Identity of an event: marking the same slot again replaces it instead of adding a duplicate. */
 export function eventKey(e: Pick<AnalysisEvent, 'type' | 'hurdleIndex' | 'markIndex'> & Partial<Pick<AnalysisEvent, 'foot' | 'videoTime'>>): string {
   if (e.type === 'hurdle') return `h${e.hurdleIndex}`;
+  if (e.type === 'takeoff') return `t${e.hurdleIndex}`;
   if (e.type === 'mark') return `m${e.markIndex}`;
   // Foot contacts repeat: one per step
   if (e.type === 'touchdown' || e.type === 'toeoff') return `${e.type}:${e.foot ?? '?'}:${(e.videoTime ?? 0).toFixed(3)}`;
@@ -20,7 +21,8 @@ function slot(event: Slot['event'], optional = false): Slot {
   return { key: eventKey(event), event, ...(optional ? { optional } : {}) };
 }
 
-export function slotsFor(run: Pick<Run, 'kind' | 'hurdleCount' | 'course'>): Slot[] {
+/** `takeoffs`: also mark the takeoff before each hurdle (for clearance and ground times). */
+export function slotsFor(run: Pick<Run, 'kind' | 'hurdleCount' | 'course'>, { takeoffs = false } = {}): Slot[] {
   if (run.kind === 'sprint') {
     const marks = (run.course?.marks ?? []).map((_, i) => slot({ type: 'mark', markIndex: i }));
     return run.course?.startType === 'flying'
@@ -29,7 +31,10 @@ export function slotsFor(run: Pick<Run, 'kind' | 'hurdleCount' | 'course'>): Slo
   }
   return [
     slot({ type: 'start' }),
-    ...Array.from({ length: run.hurdleCount }, (_, i) => slot({ type: 'hurdle', hurdleIndex: i + 1 })),
+    ...Array.from({ length: run.hurdleCount }, (_, i) => [
+      ...(takeoffs ? [slot({ type: 'takeoff', hurdleIndex: i + 1 })] : []),
+      slot({ type: 'hurdle', hurdleIndex: i + 1 }),
+    ]).flat(),
     slot({ type: 'finish' }),
   ];
 }

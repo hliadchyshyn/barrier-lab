@@ -1,5 +1,5 @@
 import type { RunStats, Run } from '../types';
-import { computeStats } from './compute';
+import { computeStats, stdDev } from './compute';
 
 export interface PhaseRatios {
   start: number;  // Start→H1 / total
@@ -51,8 +51,17 @@ export function computePhaseRatios(stats: RunStats): PhaseRatios | null {
   };
 }
 
+/**
+ * Inter-hurdle values to judge rhythm and fatigue on: time per metre when every interval has a known
+ * distance (so uneven training spacing is fair), else plain split times. Equal spacing gives the same ratios.
+ */
+function interValues(stats: RunStats): number[] {
+  const inter = stats.splits.filter(s => s.isInterHurdle);
+  return inter.length && inter.every(s => s.speed) ? inter.map(s => 1 / s.speed!) : stats.interHurdleSplits;
+}
+
 export function computeFatigueIndex(stats: RunStats): number | null {
-  const splits = stats.interHurdleSplits;
+  const splits = interValues(stats);
   if (splits.length < 6) return null;
   const half     = Math.floor(splits.length / 2);
   const firstAvg = splits.slice(0, half).reduce((a, b) => a + b, 0) / half;
@@ -61,11 +70,11 @@ export function computeFatigueIndex(stats: RunStats): number | null {
 }
 
 export function computeRhythmScore(stats: RunStats): number | null {
-  const splits = stats.interHurdleSplits;
+  const splits = interValues(stats);
   if (splits.length < 2 || stats.consistency === null) return null;
   const mean = splits.reduce((a, b) => a + b, 0) / splits.length;
   if (mean === 0) return null;
-  const cv = stats.consistency / mean;
+  const cv = stdDev(splits) / mean;
   return Math.max(0, Math.min(100, 100 - cv * 100));
 }
 

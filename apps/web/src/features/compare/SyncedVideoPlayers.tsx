@@ -1,37 +1,31 @@
 import { Group, Stack, ActionIcon, Slider, Text, SegmentedControl, Title, Alert } from '@mantine/core';
 import { IconPlayerPlay, IconPlayerPause } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
 import { useSyncedVideos } from './useSyncedVideos';
 import { EventTimeline } from '../annotate/EventTimeline';
 import { formatTime } from '../../lib/compute';
 import type { Run } from '../../types';
+import { syncOffset } from '../../lib/compareSync';
 
 interface Props {
   runA: Run;
   runB: Run;
   srcA: string | null;
   srcB: string | null;
+  syncKey: string | null; // event both videos are aligned on
 }
 
-export function SyncedVideoPlayers({ runA, runB, srcA, srcB }: Props) {
-  const startEventA = runA.events.find(e => e.type === 'start');
-  const startEventB = runB.events.find(e => e.type === 'start');
-
-  const offsetB = startEventA && startEventB
-    ? startEventA.videoTime - startEventB.videoTime
-    : 0;
+export function SyncedVideoPlayers({ runA, runB, srcA, srcB, syncKey }: Props) {
+  const { t } = useTranslation();
+  // B time = A time + offset, so the chosen event shows at the same moment in both videos
+  const offsetB = syncKey ? syncOffset(runA.events, runB.events, syncKey) : 0;
 
   const { refA, refB, currentTime, durationA, durationB, playing, playbackRate, seekTo, togglePlay, changeRate } =
     useSyncedVideos(offsetB);
 
   const pct = durationA ? (currentTime / durationA) * 100 : 0;
 
-  if (!startEventA || !startEventB) {
-    return (
-      <Alert color="orange">
-        Both runs must have a marked Start event to enable synchronized playback.
-      </Alert>
-    );
-  }
+  if (!syncKey) return <Alert color="orange">{t('compare.noCommonEvent')}</Alert>;
 
   return (
     <Stack gap="sm">

@@ -21,6 +21,7 @@ describe('run schemas', () => {
       events: [
         { type: 'mark', markIndex: 2, videoTime: 1.9, source: 'auto', confidence: 0.8 },
         { type: 'touchdown', foot: 'L', videoTime: 2.0, source: 'manual' },
+        { type: 'takeoff', hurdleIndex: 2, videoTime: 2.4 },
       ],
     });
     expect(parsed.success).toBe(true);

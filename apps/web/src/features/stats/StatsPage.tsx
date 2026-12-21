@@ -12,6 +12,7 @@ import { ConsistencyCard } from './ConsistencyCard';
 import { EditCourseModal } from '../course/EditCourseModal';
 import { EditSprintModal } from '../sprint/EditSprintModal';
 import { SprintStats } from '../sprint/SprintStats';
+import { HurdleAnalysis } from './HurdleAnalysis';
 
 export function StatsPage() {
   const { runId } = useParams<{ runId: string }>();
@@ -69,6 +70,7 @@ export function StatsPage() {
             bestHurdleIndex={stats.bestHurdleIndex}
             worstHurdleIndex={stats.worstHurdleIndex}
           />
+          {run.hurdleCount > 0 && <HurdleAnalysis run={run} />}
         </>
       )}
 
