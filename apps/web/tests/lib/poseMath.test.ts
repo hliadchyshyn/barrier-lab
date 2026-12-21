@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { angle3, computeKinematics, torsoLean } from '../../src/lib/poseMath';
+import { angle3, computeKinematics, convert, torsoLean } from '../../src/lib/poseMath';
 
 const HD = { width: 1920, height: 1080 };
 
@@ -67,5 +67,46 @@ describe('computeKinematics', () => {
     const { joints } = computeKinematics(lm, SQ);
     expect(joints.knee).toBeCloseTo(135, 6);
     expect(joints.ankle).toBeCloseTo(90, 6);
+  });
+
+  it('within 0–180° the signed hip equals the inner shoulder–hip–knee angle', () => {
+    const { joints } = computeKinematics(lm, SQ);
+    expect(joints.hip).toBeCloseTo(angle3(lm[12], lm[24], lm[26], SQ), 6);
+  });
+
+  it('hip goes past 180° when the thigh is behind the trunk line (toe-off, Mattes 2021: 181 ± 5°)', () => {
+    const toeOff = lm.map(p => ({ ...p }));
+    toeOff[12] = { x: 0.5, y: 0.3, visibility: 0.9 };                                    // upright trunk
+    toeOff[26] = { x: 0.5 + Math.tan((3 * Math.PI) / 180) * 0.1, y: 0.6, visibility: 0.9 }; // thigh 3° behind
+    const { joints } = computeKinematics(toeOff, SQ);
+    expect(joints.hip).toBeCloseTo(183, 6);
+    expect(angle3(toeOff[12], toeOff[24], toeOff[26], SQ)).toBeCloseTo(177, 6); // the unsigned angle folds it back
+  });
+
+  it('shoulder: + arm ahead of the trunk line, − behind', () => {
+    const { joints, segments } = computeKinematics(lm, SQ);
+    expect(joints.shoulder).toBeLessThan(0); // the elbow is behind: swung back
+    expect(joints.shoulder).toBeCloseTo(segments.upperArm + segments.trunk, 9);
+  });
+});
+
+describe('convert to reference conventions', () => {
+  it('WI18 first contact: trunk 39° to horizontal is a 51° forward lean from vertical', () => {
+    expect(convert.trunkFromHorizontal(51)).toBe(39);
+    expect(convert.trunkFromHorizontal(0)).toBe(90);
+    expect(convert.trunkFromHorizontal(109)).toBe(-19); // set position: shoulders below the hips
+  });
+
+  it('WI18 first contact: shank 35° to horizontal is the ankle 55° behind the knee', () => {
+    expect(convert.shankFromHorizontal(-55)).toBe(35);
+    expect(convert.shankFromHorizontal(0)).toBe(90);
+  });
+
+  it('GER knee lift: thigh 21° below horizontal is 69° forward from vertical', () => {
+    expect(convert.thighBelowHorizontal(69)).toBe(21);
+  });
+
+  it('flexion is 180° minus the inner angle', () => {
+    expect(convert.flexion(155)).toBe(25);
   });
 });

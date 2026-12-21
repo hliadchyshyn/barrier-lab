@@ -63,7 +63,11 @@ const SIDE_IDX = {
 export interface Kinematics {
   side: Side; // the side facing the camera; its joints are measured
   forward: 1 | -1; // running direction on screen: +1 = to the right
-  joints: { hip: number; knee: number; ankle: number; shoulder: number; elbow: number }; // inner angles, °
+  /**
+   * °. Knee, ankle, elbow: inner angle (180 = straight). Hip: inner angle that goes past 180 when the thigh is behind
+   * the trunk line (extension at toe-off, as in Mattes 2021). Shoulder: + arm ahead of the trunk line, − behind.
+   */
+  joints: { hip: number; knee: number; ankle: number; shoulder: number; elbow: number };
   /** Signed segment angles, °: positive = distal end ahead of the proximal one in the running direction. */
   segments: { trunk: number; thigh: number; shank: number; upperArm: number; foot: number }; // foot: from horizontal, positive = toe up
 }
@@ -94,22 +98,40 @@ export function computeKinematics(lm: Landmark[], size: FrameSize, side: Side = 
   const toeDx = toPx(p(s.toe), size).x - toPx(p(s.heel), size).x;
   // The foot points forward; fall back to the knee being ahead of the hip
   const forward: 1 | -1 = (toeDx !== 0 ? toeDx : toPx(p(s.knee), size).x - toPx(p(s.hip), size).x) >= 0 ? 1 : -1;
+  const segments = {
+    trunk: segmentAngle(p(s.hip), p(s.shoulder), 'up', forward, size),
+    thigh: segmentAngle(p(s.hip), p(s.knee), 'down', forward, size),
+    shank: segmentAngle(p(s.knee), p(s.ankle), 'down', forward, size),
+    upperArm: segmentAngle(p(s.shoulder), p(s.elbow), 'down', forward, size),
+    foot: segmentAngle(p(s.heel), p(s.toe), 'horizontal', forward, size),
+  };
   return {
     side,
     forward,
     joints: {
-      hip: angle3(p(s.shoulder), p(s.hip), p(s.knee), size),
+      // Signed from the segments: an unsigned angle folds hip extension (183°) back to 177° and cannot tell an arm
+      // swung forward from one swung back. Within 0–180° the hip equals the inner shoulder–hip–knee angle.
+      hip: 180 - (segments.thigh + segments.trunk),
       knee: angle3(p(s.hip), p(s.knee), p(s.ankle), size),
       ankle: angle3(p(s.knee), p(s.ankle), p(s.toe), size),
-      shoulder: angle3(p(s.hip), p(s.shoulder), p(s.elbow), size),
+      shoulder: segments.upperArm + segments.trunk,
       elbow: angle3(p(s.shoulder), p(s.elbow), p(s.wrist), size),
     },
-    segments: {
-      trunk: segmentAngle(p(s.hip), p(s.shoulder), 'up', forward, size),
-      thigh: segmentAngle(p(s.hip), p(s.knee), 'down', forward, size),
-      shank: segmentAngle(p(s.knee), p(s.ankle), 'down', forward, size),
-      upperArm: segmentAngle(p(s.shoulder), p(s.elbow), 'down', forward, size),
-      foot: segmentAngle(p(s.heel), p(s.toe), 'horizontal', forward, size),
-    },
+    segments,
   };
 }
+
+/**
+ * Conversions to the conventions of published references (tests/lib/poseMath.test.ts). Ours: segments from vertical,
+ * + = forward in the running direction; trunk = hip→shoulder, limbs = proximal→distal.
+ */
+export const convert = {
+  /** Walker et al. 2021 (WI18): hip→shoulder, counter-clockwise from the forward horizontal; upright = 90°. */
+  trunkFromHorizontal: (trunk: number) => 90 - trunk,
+  /** WI18: ankle→knee, counter-clockwise from the forward horizontal; vertical shank = 90°, knee ahead = less. */
+  shankFromHorizontal: (shank: number) => 90 + shank,
+  /** Mattes et al. 2021 (GER): thigh below the horizontal at knee lift; horizontal thigh = 0°. */
+  thighBelowHorizontal: (thigh: number) => 90 - thigh,
+  /** Sources that use flexion: 0 = straight. */
+  flexion: (inner: number) => 180 - inner,
+} as const;
