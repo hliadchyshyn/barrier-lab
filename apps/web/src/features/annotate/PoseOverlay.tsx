@@ -264,3 +264,29 @@ export function PoseAnglesTable({ angles, phase }: TableProps) {
     </Paper>
   );
 }
+
+interface PickLayerProps {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  label: string;
+  onPick: (point: { x: number; y: number }) => void; // normalized frame coordinates
+}
+
+/** Transparent tap target over the video for choosing an athlete. */
+export function PickLayer({ videoRef, label, onPick }: PickLayerProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      style={{ position: 'absolute', inset: 0, background: 'transparent', border: 0, padding: 0, cursor: 'crosshair' }}
+      onClick={e => {
+        const v = videoRef.current;
+        if (!v?.videoWidth) return;
+        const r = v.getBoundingClientRect(); // includes the zoom transform
+        // object-fit: contain letterboxes the frame inside the element
+        const scale = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
+        const w = v.videoWidth * scale, h = v.videoHeight * scale;
+        onPick({ x: (e.clientX - r.left - (r.width - w) / 2) / w, y: (e.clientY - r.top - (r.height - h) / 2) / h });
+      }}
+    />
+  );
+}

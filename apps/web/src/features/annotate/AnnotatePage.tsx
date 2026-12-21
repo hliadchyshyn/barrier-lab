@@ -11,11 +11,12 @@ import { initHistory, pushHistory, redo, undo, type History } from '../../lib/ev
 import { eventKey, moveEvent, nextSlot, placeEvent, removeEvent, slotsFor, type Slot } from '../../lib/eventSlots';
 import { VideoPlayer } from './VideoPlayer';
 import { EventTimeline } from './EventTimeline';
-import { PoseCanvas } from './PoseOverlay';
+import { PickLayer, PoseCanvas } from './PoseOverlay';
 import { PhaseTimeline } from './PhaseTimeline';
 import { HurdleSuggestions } from './HurdleSuggestions';
 import { usePose, frameAtTime } from './usePose';
 import { detectHurdlesFromFrames } from './hurdleDetection';
+import { hurdlesFromContacts } from '../../lib/contacts';
 import { useVideoFps } from './useVideoFps';
 import { TimingInputs } from './TimingInputs';
 import { SlotChips, slotActionLabel, slotShortLabel } from './SlotChips';
@@ -107,8 +108,9 @@ export function AnnotatePage() {
   const [sheetOpen, setSheetOpen]     = useState(false);
   const [suggestions, setSuggestions] = useState<number[] | null>(null);
 
-  const pose = usePose();
-  const frameData = pose.videoFrames.length > 0 ? frameAtTime(pose.videoFrames, currentTime) : null;
+  const pose = usePose(runId);
+  const frameData = frameAtTime(pose.videoFrames, currentTime, pose.fps);
+  const [poseRange, setPoseRange] = useState<[number, number] | null>(null);
 
   // Autosave: Dexie at once, server after a pause
   const payload: DraftPayload | null = run && history ? { events, calibration: buildCalibration(run, fps, slowMo) } : null;
@@ -172,15 +174,27 @@ export function AnnotatePage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [handleUndo, handleRedo]);
 
-  const handleAnalyzeFrame = () => { if (videoElRef.current) pose.detectOnFrame(videoElRef.current); };
-  const handleAnalyzeVideo = () => {
-    if (!videoElRef.current) return;
+  // Analysed clip: what the user set, else the last analysis, else start→finish with a margin, else the whole video
+  const startEv = events.find(e => e.type === 'start'), finishEv = events.find(e => e.type === 'finish');
+  const range: [number, number] = poseRange ?? pose.range ?? (startEv && finishEv
+    ? [Math.max(0, startEv.videoTime - 0.3), Math.min(duration, finishEv.videoTime + 0.3)]
+    : [0, duration]);
+  const handleAnalyze = () => {
+    if (!videoElRef.current || !videoSrc) return;
     setSuggestions(null);
-    pose.analyzeVideo(videoElRef.current);
+    pose.analyzeRange(videoElRef.current, videoSrc, range[0], range[1]);
   };
   const handleDetectHurdles = () => {
-    if (run && pose.videoFrames.length > 0) setSuggestions(detectHurdlesFromFrames(pose.videoFrames, run.hurdleCount));
+    if (!run || pose.videoFrames.length === 0) return;
+    // Primary: landings after long (clearance) flights; fallback: torso-lean phases
+    const fromContacts = hurdlesFromContacts(pose.contacts, run.hurdleCount);
+    setSuggestions(fromContacts.length ? fromContacts : detectHurdlesFromFrames(pose.videoFrames, run.hurdleCount));
   };
+  // Re-adding replaces earlier auto contacts; manual ones stay
+  const handleAddContacts = () => commit(ev => [
+    ...ev.filter(e => !((e.type === 'touchdown' || e.type === 'toeoff') && e.source === 'auto')),
+    ...pose.contacts.map(c => ({ type: c.type, videoTime: c.time, foot: c.foot, source: 'auto' as const, confidence: c.confidence })),
+  ].sort((a, b) => a.videoTime - b.videoTime));
   const handleAcceptSuggestions = (accepted: Events) => commit(ev => {
     const have = new Set(ev.map(eventKey));
     const add = accepted.filter(e => !have.has(eventKey(e))).map(e => ({ ...e, source: 'auto' as const }));
@@ -221,8 +235,13 @@ export function AnnotatePage() {
           onDurationChange={setDuration}
           videoElRef={videoElRef}
           fps={fps}
-          overlay={pose.allLandmarks && (
-            <PoseCanvas allLandmarks={pose.allLandmarks} selectedPoseIdx={pose.selectedPoseIdx} videoRef={videoElRef} />
+          overlay={pose.picking ? (
+            <>
+              <PoseCanvas allLandmarks={frameAtTime(pose.rawFrames, currentTime)?.poses ?? null} selectedPoseIdx={-1} videoRef={videoElRef} />
+              <PickLayer videoRef={videoElRef} label={t('pose.tapAthlete')} onPick={p => pose.pickAt(currentTime, p)} />
+            </>
+          ) : frameData && (
+            <PoseCanvas allLandmarks={[frameData.landmarks]} selectedPoseIdx={0} videoRef={videoElRef} />
           )}
         />
         {pose.videoFrames.length > 0 && (
@@ -266,9 +285,9 @@ export function AnnotatePage() {
         events={events}
         eventLabel={labelOf}
         onPickEvent={pickEvent}
-        pose={<PosePanel pose={pose} videoReady={!!videoSrc}
-          angles={frameData?.angles ?? pose.angles} phase={frameData?.phase ?? pose.phase}
-          canDetectHurdles={!sprint} onAnalyzeFrame={handleAnalyzeFrame} onAnalyzeVideo={handleAnalyzeVideo}
+        pose={<PosePanel pose={pose} videoReady={!!videoSrc} duration={duration} currentTime={currentTime}
+          range={range} onRangeChange={setPoseRange} frame={frameData}
+          canDetectHurdles={!sprint} onAnalyze={handleAnalyze} onAddContacts={handleAddContacts}
           onDetectHurdles={() => { handleDetectHurdles(); setSheetOpen(false); }} />}
       />
 

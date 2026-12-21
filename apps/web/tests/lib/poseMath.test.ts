@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { angle3, torsoLean } from '../../src/lib/poseMath';
+import { angle3, computeKinematics, torsoLean } from '../../src/lib/poseMath';
 
 const HD = { width: 1920, height: 1080 };
 
@@ -31,5 +31,41 @@ describe('torsoLean', () => {
     lm[23] = lm[24] = { x: 0.5, y: 0.6 };
     lm[11] = lm[12] = { x: 0.5 + 108 / 1920, y: 0.6 - 108 / 1080 };
     expect(torsoLean(lm, HD)).toBeCloseTo(45, 6);
+  });
+});
+
+describe('computeKinematics', () => {
+  const SQ = { width: 1000, height: 1000 };
+  // Right side faces the camera, athlete runs to the left (forward = -1)
+  const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.2 }));
+  const set = (i: number, x: number, y: number) => { lm[i] = { x, y, visibility: 0.9 }; };
+  set(12, 0.45, 0.3);  // shoulder: 0.05 ahead (left) of hip, 0.2 above → trunk lean atan(0.05/0.2)
+  set(24, 0.5, 0.5);   // hip
+  set(26, 0.4, 0.6);   // knee: thigh 45° forward
+  set(28, 0.4, 0.8);   // ankle: shank vertical
+  set(30, 0.45, 0.8);  // heel
+  set(32, 0.35, 0.8);  // toe, pointing left: foot flat
+  set(14, 0.5, 0.45);  // elbow: upper arm swung back
+  set(16, 0.45, 0.4);  // wrist
+
+  it('picks the more visible side and the running direction', () => {
+    const k = computeKinematics(lm, SQ);
+    expect(k.side).toBe('right');
+    expect(k.forward).toBe(-1);
+  });
+
+  it('measures signed segment angles relative to the running direction', () => {
+    const { segments } = computeKinematics(lm, SQ);
+    expect(segments.trunk).toBeCloseTo(Math.atan(0.25) * 180 / Math.PI, 6);
+    expect(segments.thigh).toBeCloseTo(45, 6);
+    expect(segments.shank).toBeCloseTo(0, 6);
+    expect(segments.foot).toBeCloseTo(0, 6);
+    expect(segments.upperArm).toBeLessThan(0);
+  });
+
+  it('measures joint angles on the near side', () => {
+    const { joints } = computeKinematics(lm, SQ);
+    expect(joints.knee).toBeCloseTo(135, 6);
+    expect(joints.ankle).toBeCloseTo(90, 6);
   });
 });

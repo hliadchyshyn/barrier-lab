@@ -8,9 +8,11 @@ export interface Slot {
 }
 
 /** Identity of an event: marking the same slot again replaces it instead of adding a duplicate. */
-export function eventKey(e: Pick<AnalysisEvent, 'type' | 'hurdleIndex' | 'markIndex'>): string {
+export function eventKey(e: Pick<AnalysisEvent, 'type' | 'hurdleIndex' | 'markIndex'> & Partial<Pick<AnalysisEvent, 'foot' | 'videoTime'>>): string {
   if (e.type === 'hurdle') return `h${e.hurdleIndex}`;
   if (e.type === 'mark') return `m${e.markIndex}`;
+  // Foot contacts repeat: one per step
+  if (e.type === 'touchdown' || e.type === 'toeoff') return `${e.type}:${e.foot ?? '?'}:${(e.videoTime ?? 0).toFixed(3)}`;
   return e.type;
 }
 

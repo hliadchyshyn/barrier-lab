@@ -5,6 +5,9 @@ node_modules/
 dist/
 dist-ssr/
 
+# Pose models, downloaded by apps/web/scripts/fetch-models.mjs
+apps/web/public/models/
+
 # Vite
 .vite/
 

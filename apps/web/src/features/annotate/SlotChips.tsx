@@ -10,6 +10,10 @@ export function slotShortLabel(s: Slot['event'], t: TFunction, marks?: number[])
   if (s.type === 'finish') return t('event.finish');
   if (s.type === 'first-move') return t('event.firstMove');
   if (s.type === 'mark') return `${marks?.[s.markIndex ?? -1] ?? '?'} ${t('unit.m')}`;
+  if (s.type === 'touchdown' || s.type === 'toeoff') {
+    const foot = 'foot' in s && s.foot ? t(`event.foot${s.foot}`) : '';
+    return t(`event.${s.type}Short`, { foot });
+  }
   return `H${s.hurdleIndex}`;
 }
 

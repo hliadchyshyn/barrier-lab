@@ -51,3 +51,65 @@ export function computeAngles(pts: Landmark[], size: FrameSize): PoseAngles {
     leftElbowAngle:  angle3(pts[11], pts[13], pts[15], size),
   };
 }
+
+export type Side = 'left' | 'right';
+
+// MediaPipe BlazePose indices per side
+const SIDE_IDX = {
+  left:  { shoulder: 11, elbow: 13, wrist: 15, hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31 },
+  right: { shoulder: 12, elbow: 14, wrist: 16, hip: 24, knee: 26, ankle: 28, heel: 30, toe: 32 },
+} as const;
+
+export interface Kinematics {
+  side: Side; // the side facing the camera; its joints are measured
+  forward: 1 | -1; // running direction on screen: +1 = to the right
+  joints: { hip: number; knee: number; ankle: number; shoulder: number; elbow: number }; // inner angles, °
+  /** Signed segment angles, °: positive = distal end ahead of the proximal one in the running direction. */
+  segments: { trunk: number; thigh: number; shank: number; upperArm: number; foot: number }; // foot: from horizontal, positive = toe up
+}
+
+const vis = (p: Landmark | undefined) => p?.visibility ?? 1;
+
+/** The side whose leg and shoulder are more visible: on a side view this is the near side. */
+export function nearSide(lm: Landmark[]): Side {
+  const score = (s: Side) => Object.values(SIDE_IDX[s]).reduce((sum, i) => sum + vis(lm[i]), 0);
+  return score('left') >= score('right') ? 'left' : 'right';
+}
+
+type Ref = 'down' | 'up' | 'horizontal';
+
+/** Signed angle of segment a→b, °: from vertical (down/up) positive = b ahead of a; from horizontal positive = b above a. */
+function segmentAngle(a: Landmark, b: Landmark, ref: Ref, forward: 1 | -1, size: FrameSize): number {
+  const [pa, pb] = [toPx(a, size), toPx(b, size)];
+  const dx = (pb.x - pa.x) * forward, dy = pb.y - pa.y; // screen y grows downward
+  if (dx === 0 && dy === 0) return 0;
+  if (ref === 'down') return Math.atan2(dx, dy) * DEG;
+  if (ref === 'up') return Math.atan2(dx, -dy) * DEG;
+  return Math.atan2(-dy, dx) * DEG;
+}
+
+export function computeKinematics(lm: Landmark[], size: FrameSize, side: Side = nearSide(lm)): Kinematics {
+  const s = SIDE_IDX[side];
+  const p = (i: number) => lm[i];
+  const toeDx = toPx(p(s.toe), size).x - toPx(p(s.heel), size).x;
+  // The foot points forward; fall back to the knee being ahead of the hip
+  const forward: 1 | -1 = (toeDx !== 0 ? toeDx : toPx(p(s.knee), size).x - toPx(p(s.hip), size).x) >= 0 ? 1 : -1;
+  return {
+    side,
+    forward,
+    joints: {
+      hip: angle3(p(s.shoulder), p(s.hip), p(s.knee), size),
+      knee: angle3(p(s.hip), p(s.knee), p(s.ankle), size),
+      ankle: angle3(p(s.knee), p(s.ankle), p(s.toe), size),
+      shoulder: angle3(p(s.hip), p(s.shoulder), p(s.elbow), size),
+      elbow: angle3(p(s.shoulder), p(s.elbow), p(s.wrist), size),
+    },
+    segments: {
+      trunk: segmentAngle(p(s.hip), p(s.shoulder), 'up', forward, size),
+      thigh: segmentAngle(p(s.hip), p(s.knee), 'down', forward, size),
+      shank: segmentAngle(p(s.knee), p(s.ankle), 'down', forward, size),
+      upperArm: segmentAngle(p(s.shoulder), p(s.elbow), 'down', forward, size),
+      foot: segmentAngle(p(s.heel), p(s.toe), 'horizontal', forward, size),
+    },
+  };
+}
