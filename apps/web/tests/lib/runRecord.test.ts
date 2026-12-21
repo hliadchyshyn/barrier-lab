@@ -20,6 +20,7 @@ describe('legacy records', () => {
     const run = toRun(legacyRow);
     expect(run.kind).toBe('hurdles');
     expect(run.course).toBeUndefined();
+    expect(run.shot).toBeUndefined();
     expect(run.createdAt).toBe(Date.parse('2026-06-01T10:00:00.000Z'));
   });
 

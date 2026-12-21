@@ -18,6 +18,19 @@ describe('slots', () => {
     expect(slotsFor(fly).map(s => s.key)).toEqual(['m0', 'm1']);
   });
 
+  it('shot put: five events with legs mirrored for a left-hander', () => {
+    const base = { kind: 'shotput' as const, hurdleCount: 0, course: undefined };
+    const feet = (shot: { technique: 'glide' | 'rotational'; hand: 'R' | 'L' }) =>
+      slotsFor({ ...base, shot: { ...shot, massKg: 7.26 } }).map(s => `${s.key}:${s.event.foot ?? ''}`);
+    expect(feet({ technique: 'glide', hand: 'R' })).toEqual([
+      'sp-start:', 'sp-foot-off:R', 'sp-power-position:R', 'sp-front-foot-down:L', 'sp-release:',
+    ]);
+    expect(feet({ technique: 'glide', hand: 'L' })).toEqual([
+      'sp-start:', 'sp-foot-off:L', 'sp-power-position:L', 'sp-front-foot-down:R', 'sp-release:',
+    ]);
+    expect(feet({ technique: 'rotational', hand: 'R' })[1]).toBe('sp-foot-off:L');
+  });
+
   it('next slot skips what is marked, in any order, and never offers first move', () => {
     const slots = slotsFor(hurdles);
     const events: AnalysisEvent[] = [{ type: 'finish', videoTime: 9 }, { type: 'hurdle', hurdleIndex: 1, videoTime: 3 }];

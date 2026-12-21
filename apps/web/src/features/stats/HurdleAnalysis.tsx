@@ -9,12 +9,12 @@ import { useCachedPose } from '../annotate/pose/useCachedPose';
 import { useVideoSource } from '../annotate/useVideoSource';
 import { Kinogram, type KinogramFrame } from './Kinogram';
 
-type Need = 'marking' | 'course' | 'takeoffs' | 'contacts' | 'calibration' | 'pose';
+export type Need = 'marking' | 'course' | 'takeoffs' | 'contacts' | 'calibration' | 'pose' | 'circle' | 'shotTaps' | 'rearView' | 'fps60';
 
 const num = (v: number | undefined, d = 2) => (v === undefined ? '—' : v.toFixed(d));
 const deg = (v: number | undefined) => (v === undefined ? '—' : `${Math.round(v)}°`);
 
-function MetricStatus({ label, value, needs }: { label: string; value?: string; needs: Need[] }) {
+export function MetricStatus({ label, value, needs }: { label: string; value?: string; needs: Need[] }) {
   const { t } = useTranslation();
   return (
     <Group justify="space-between" wrap="nowrap" gap="xs">

@@ -25,18 +25,23 @@ import { ActionBar, ACTION_BAR_HEIGHT } from './ActionBar';
 import { AnnotateSheet } from './AnnotateSheet';
 import { PosePanel } from './PosePanel';
 import { useAutosave, useDraft, type DraftPayload, type SaveStatus } from './useAutosave';
+import { ShotLayer, ShotPanel, useShotTaps, type ShotCal } from '../shotput/ShotMarkup';
+import { FixedCameraNotice } from '../../components/FixedCameraNotice';
 import type { AnalysisEvent, Calibration, Run } from '../../types';
 
 type Events = AnalysisEvent[];
 
 
-function buildCalibration(run: Run, fps: number, slowMo: number): Calibration {
-  const { slowMoFactor: _previous, ...rest } = run.calibration ?? {};
+function buildCalibration(run: Run, fps: number, slowMo: number, shot: ShotCal | null): Calibration {
+  const { slowMoFactor: _previous, circle, shotTrack, ...rest } = run.calibration ?? {};
+  const s = shot ?? { circle, shotTrack };
   return {
     ...rest,
     mode: run.calibration?.mode ?? (run.kind === 'sprint' ? 'marks' : 'none'),
     fps,
     ...(slowMo > 1 ? { slowMoFactor: slowMo } : {}),
+    ...(s.circle ? { circle: s.circle } : {}),
+    ...(s.shotTrack?.length ? { shotTrack: s.shotTrack } : {}),
   };
 }
 
@@ -85,8 +90,15 @@ export function AnnotatePage() {
   const [tool, setTool] = useState<Tool | null>(null);
   const [drawings, setDrawings] = useState<Drawings>(EMPTY_DRAWINGS);
 
+  // Shot put scale and shot taps live in the calibration; adopted once from the draft or the saved run
+  const [shotCal, setShotCal] = useState<ShotCal | null>(null);
+  useEffect(() => {
+    if (run && draft !== undefined && shotCal === null) setShotCal({ circle: savedCal?.circle, shotTrack: savedCal?.shotTrack });
+  }, [run, draft, shotCal, savedCal]);
+  const shotTaps = useShotTaps(shotCal ?? {}, f => setShotCal(c => f(c ?? {})), fps);
+
   // Autosave: Dexie at once, server after a pause
-  const payload: DraftPayload | null = run && history ? { events, calibration: buildCalibration(run, fps, slowMo) } : null;
+  const payload: DraftPayload | null = run && history ? { events, calibration: buildCalibration(run, fps, slowMo, shotCal) } : null;
   const baseline: DraftPayload | null = run ? { events: run.events, calibration: run.calibration } : null;
   const upload = useCallback((id: string, p: DraftPayload) => updateRun(id, p), [updateRun]);
   const { status, flush } = useAutosave(runId, payload, baseline, upload);
@@ -96,6 +108,7 @@ export function AnnotatePage() {
   const slots = useMemo(() => (run ? slotsFor(run, { takeoffs }) : []), [run, takeoffs]);
   const next = nextSlot(slots, events);
   const sprint = run?.kind === 'sprint';
+  const shotput = run?.kind === 'shotput';
   const marks = sprint ? run?.course?.marks : undefined;
   const now = () => videoElRef.current?.currentTime ?? currentTime;
   const seek = (time: number) => { if (videoElRef.current) videoElRef.current.currentTime = Math.max(0, time); };
@@ -150,7 +163,8 @@ export function AnnotatePage() {
   }, [handleUndo, handleRedo]);
 
   // Analysed clip: what the user set, else the last analysis, else start→finish with a margin, else the whole video
-  const startEv = events.find(e => e.type === 'start'), finishEv = events.find(e => e.type === 'finish');
+  const startEv = events.find(e => e.type === 'start' || e.type === 'sp-start');
+  const finishEv = events.find(e => e.type === 'finish' || e.type === 'sp-release');
   const range: [number, number] = poseRange ?? pose.range ?? (startEv && finishEv
     ? [Math.max(0, startEv.videoTime - 0.3), Math.min(duration, finishEv.videoTime + 0.3)]
     : [0, duration]);
@@ -192,7 +206,7 @@ export function AnnotatePage() {
         </Stack>
         <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
           <ActionIcon size={40} variant={toolsOpen ? 'filled' : 'default'} aria-label={t('tools.title')} aria-pressed={toolsOpen}
-            onClick={() => { setToolsOpen(o => !o); setTool(null); }}>
+            onClick={() => { setToolsOpen(o => !o); setTool(null); shotTaps.setMode(null); }}>
             <IconTools size={20} />
           </ActionIcon>
           <ActionIcon size={40} variant="default" onClick={() => setSheetOpen(true)} aria-label={t('annotate.sheet.title')}>
@@ -222,6 +236,8 @@ export function AnnotatePage() {
           ) : frameData && (
             <PoseCanvas allLandmarks={[frameData.landmarks]} selectedPoseIdx={0} videoRef={videoElRef} />
           )}
+          {shotput && <ShotLayer videoRef={videoElRef} mode={shotTaps.mode} cal={shotCal ?? {}} pending={shotTaps.pending}
+            currentTime={currentTime} onTap={p => { shotTaps.tap(p, now()); if (shotTaps.mode === 'shot') stepVideo(1); }} />}
           {toolsOpen && <ToolLayer videoRef={videoElRef} tool={tool} drawings={drawings} onTap={p => tool && setDrawings(d => addPoint(d, tool, p))} />}
           </>}
         />
@@ -230,7 +246,12 @@ export function AnnotatePage() {
             onStopwatchStart={() => setDrawings(d => ({ ...d, stopwatchFrom: now() }))}
             currentTime={currentTime} fps={fps} timeScale={1 / slowMo} />
         )}
-        {pose.videoFrames.length > 0 && (
+        {shotput && (
+          <ShotPanel mode={shotTaps.mode} onMode={m => { shotTaps.setMode(m); if (m) { setToolsOpen(false); setTool(null); } }}
+            cal={shotCal ?? {}} onClear={shotTaps.clear} timeScale={1 / slowMo}
+            releaseTime={events.find(e => e.type === 'sp-release')?.videoTime} />
+        )}
+        {pose.videoFrames.length > 0 && !shotput && (
           <PhaseTimeline frames={pose.videoFrames} duration={duration} currentTime={currentTime} onSeek={seek} />
         )}
         <Box mt={4}>
@@ -269,7 +290,8 @@ export function AnnotatePage() {
         timing={<Stack gap="sm">
           <TimingInputs fps={fps} fpsDetected={fpsDetected} onFpsChange={setFps}
             slowMo={slowMo} onSlowMoChange={setSlowMo} frameMs={1000 / (fps * slowMo)} />
-          {!sprint && (
+          {shotput && <FixedCameraNotice textKey="shot.fixedCamera" />}
+          {!sprint && !shotput && (
             <Switch checked={markTakeoffs} label={t('annotate.markTakeoffs')} description={t('annotate.markTakeoffsHint')}
               onChange={e => { const on = e.currentTarget.checked; localStorage.setItem(TAKEOFFS_KEY, on ? '1' : '0'); setMarkTakeoffs(on); }} />
           )}
@@ -279,13 +301,14 @@ export function AnnotatePage() {
         onPickEvent={pickEvent}
         pose={<PosePanel pose={pose} videoReady={!!videoSrc} duration={duration} currentTime={currentTime}
           range={range} onRangeChange={setPoseRange} frame={frameData}
-          canDetectHurdles={!sprint} onAnalyze={handleAnalyze} onAddContacts={handleAddContacts}
+          canDetectHurdles={!sprint && !shotput} onAnalyze={handleAnalyze} onAddContacts={handleAddContacts}
           onDetectHurdles={() => { handleDetectHurdles(); setSheetOpen(false); }} />}
       />
 
       <ActionBar
         mainLabel={next ? slotActionLabel(next.event, t, sprint, marks) : t('annotate.doneResults')}
-        mainColor={next?.event.type === 'start' ? 'green' : next?.event.type === 'finish' ? 'red' : next ? (sprint ? 'teal' : 'blue') : 'gray'}
+        mainColor={next?.event.type === 'start' || next?.event.type === 'sp-start' ? 'green'
+          : next?.event.type === 'finish' || next?.event.type === 'sp-release' ? 'red' : next ? (sprint ? 'teal' : 'blue') : 'gray'}
         onMain={handleMain}
         onStep={stepVideo}
         onUndo={handleUndo}

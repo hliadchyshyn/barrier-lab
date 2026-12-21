@@ -23,6 +23,15 @@ export function addPoint(d: Drawings, tool: Tool, p: Pt): Drawings {
   return d;
 }
 
+/** Tapped point in normalized frame coordinates, or null on the letterbox bars. */
+export function framePoint(e: React.PointerEvent<SVGSVGElement>, w: number, h: number): Pt | null {
+  const ctm = e.currentTarget.getScreenCTM();
+  if (!ctm) return null;
+  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+  if (pt.x < 0 || pt.y < 0 || pt.x > w || pt.y > h) return null;
+  return { x: pt.x / w, y: pt.y / h };
+}
+
 interface LayerProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   tool: Tool | null;
@@ -52,11 +61,8 @@ export function ToolLayer({ videoRef, tool, drawings, onTap }: LayerProps) {
       onPointerDown={e => {
         if (!interactive) return;
         e.stopPropagation();
-        const ctm = e.currentTarget.getScreenCTM();
-        if (!ctm) return;
-        const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-        if (pt.x < 0 || pt.y < 0 || pt.x > w || pt.y > h) return; // letterbox bars
-        onTap({ x: pt.x / w, y: pt.y / h });
+        const p = framePoint(e, w, h);
+        if (p) onTap(p);
       }}
     >
       {drawings.vlines.map((x, i) => <line key={i} x1={x * w} x2={x * w} y1={0} y2={h} stroke="#ffd43b" strokeWidth={stroke} strokeDasharray={`${stroke * 4} ${stroke * 2}`} />)}

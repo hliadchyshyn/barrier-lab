@@ -13,6 +13,8 @@ import { EditCourseModal } from '../course/EditCourseModal';
 import { EditSprintModal } from '../sprint/EditSprintModal';
 import { SprintStats } from '../sprint/SprintStats';
 import { HurdleAnalysis } from './HurdleAnalysis';
+import { ShotStats } from '../shotput/ShotStats';
+import { EditShotModal } from '../shotput/EditShotModal';
 
 export function StatsPage() {
   const { runId } = useParams<{ runId: string }>();
@@ -33,6 +35,8 @@ export function StatsPage() {
   if (!run) return <div>{t('common.notFound')}</div>;
 
   const isSprint = run.kind === 'sprint';
+  const isShot = run.kind === 'shotput';
+  const settingsLabel = t(isSprint ? 'sprint.settings' : isShot ? 'shot.settings' : 'course.edit');
   const stats = computeStats(run);
 
   // Personal best: mark splits that are faster than any previous run of same discipline
@@ -51,17 +55,17 @@ export function StatsPage() {
         <Title order={2}>{run.name}</Title>
         <Group gap="xs" wrap="wrap">
           <Button variant="outline" size="sm" onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.reAnnotate')}</Button>
-          <Button variant="outline" size="sm" onClick={() => navigate(`/analytics/${run.id}`)}>{t('stats.deepAnalytics')}</Button>
-          <Button variant="outline" size="sm" onClick={() => setCourseOpen(true)}>
-            {t(isSprint ? 'sprint.settings' : 'course.edit')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => downloadCSV(runsToCSV([run]), `${run.name}-splits.csv`)}>
-            {t('stats.exportCsv')}
-          </Button>
+          {!isShot && <Button variant="outline" size="sm" onClick={() => navigate(`/analytics/${run.id}`)}>{t('stats.deepAnalytics')}</Button>}
+          <Button variant="outline" size="sm" onClick={() => setCourseOpen(true)}>{settingsLabel}</Button>
+          {!isShot && (
+            <Button variant="outline" size="sm" onClick={() => downloadCSV(runsToCSV([run]), `${run.name}-splits.csv`)}>
+              {t('stats.exportCsv')}
+            </Button>
+          )}
         </Group>
       </Stack>
 
-      {isSprint ? <SprintStats run={run} /> : (
+      {isShot ? <ShotStats run={run} /> : isSprint ? <SprintStats run={run} /> : (
         <>
           <ConsistencyCard stats={stats} />
           <VelocityChart splits={stats.splits} />
@@ -74,8 +78,10 @@ export function StatsPage() {
         </>
       )}
 
-      <Modal opened={courseOpen} onClose={() => setCourseOpen(false)} title={t(isSprint ? 'sprint.settings' : 'course.edit')}>
-        {courseOpen && (isSprint
+      <Modal opened={courseOpen} onClose={() => setCourseOpen(false)} title={settingsLabel}>
+        {courseOpen && (isShot
+          ? <EditShotModal run={run} onDone={() => setCourseOpen(false)} />
+          : isSprint
           ? <EditSprintModal run={run} onDone={() => setCourseOpen(false)} />
           : <EditCourseModal run={run} onDone={() => setCourseOpen(false)} />)}
       </Modal>

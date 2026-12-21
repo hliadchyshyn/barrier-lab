@@ -7,6 +7,7 @@ import { useRunsStore } from '../../store/runs';
 import { RunCard } from './RunCard';
 import { CourseSetup, useCourseSetup } from '../course/CourseSetup';
 import { SprintSetup, useSprintSetup } from '../sprint/SprintSetup';
+import { ShotSetup, useShotSetup } from '../shotput/ShotSetup';
 import type { AnalysisKind, Run } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
 import { saveVideo, uploadVideoToR2 } from '../../lib/videoStorage';
@@ -20,7 +21,8 @@ export function DashboardPage() {
   const [kind, setKind] = useState<AnalysisKind>('hurdles');
   const courseSetup = useCourseSetup();
   const sprintSetup = useSprintSetup();
-  const ready = kind === 'sprint' ? sprintSetup.choice !== null : courseSetup.choice !== null;
+  const shotSetup = useShotSetup();
+  const ready = kind === 'sprint' ? sprintSetup.choice !== null : kind === 'shotput' ? shotSetup.choice !== null : courseSetup.choice !== null;
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
   useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
@@ -31,8 +33,11 @@ export function DashboardPage() {
     const base = { id, name: name.trim(), date: new Date().toISOString().slice(0, 10), events: [], notes: '', createdAt: Date.now() };
     const sprint = sprintSetup.choice;
     const hurdles = courseSetup.choice;
+    const shot = shotSetup.choice;
     const run: Run = kind === 'sprint' && sprint
       ? { ...base, kind: 'sprint', discipline: 'custom', hurdleCount: 0, course: sprint.course, calibration: sprint.calibration }
+      : kind === 'shotput' && shot
+      ? { ...base, kind: 'shotput', discipline: 'custom', hurdleCount: 0, shot }
       : {
           ...base, kind: 'hurdles', discipline: hurdles!.discipline, course: hurdles!.course,
           hurdleCount: hurdles!.course.hurdleCount,
@@ -83,8 +88,11 @@ export function DashboardPage() {
           <SegmentedControl value={kind} onChange={v => setKind(v as AnalysisKind)} data={[
             { value: 'hurdles', label: t('kind.hurdles') },
             { value: 'sprint', label: t('kind.sprint') },
+            { value: 'shotput', label: t('kind.shotput') },
           ]} />
-          {kind === 'sprint' ? <SprintSetup setup={sprintSetup} /> : <CourseSetup setup={courseSetup} />}
+          {kind === 'sprint' ? <SprintSetup setup={sprintSetup} />
+            : kind === 'shotput' ? <ShotSetup setup={shotSetup} />
+            : <CourseSetup setup={courseSetup} />}
           <FileButton onChange={setVideoFile} accept="video/*">
             {props => (
               <Button variant="outline" {...props}>
