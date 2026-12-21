@@ -20,6 +20,7 @@ function eventColor(e: HurdleEvent) {
   if (e.type === 'finish') return 'red';
   if (e.type === 'mark')   return 'teal';
   if (e.type === 'first-move') return 'gray';
+  if (e.type === 'takeoff') return 'cyan';
   if (e.type === 'touchdown') return 'grape';
   if (e.type === 'toeoff') return 'grape.3';
   return 'blue';
@@ -37,7 +38,7 @@ export function EventTimeline({ events, duration, currentTime, onSeek, selectedE
         style={{ left: `${pct}%`, zIndex: 1 }} />
 
       {events.map((evt, i) => {
-        const left = duration > 0 ? (evt.videoTime / duration) * 100 : 0;
+        const left = duration > 0 ? Math.min(100, (evt.videoTime / duration) * 100) : 0; // an event past the end stays on the bar
         const isSelected = selectedEventIdx === i;
         const hint = isSelected
           ? `${eventLabel(evt)} — ${t('annotate.timeline.undoHint')}`

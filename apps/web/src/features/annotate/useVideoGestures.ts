@@ -47,7 +47,7 @@ export function useVideoGestures(onStep: (frames: number) => void, onTogglePlay:
     let lastTap = 0;
 
     const down = (e: PointerEvent) => {
-      if ((e.target as HTMLElement).closest('button')) return; // controls drawn over the video
+      if ((e.target as Element).closest('button, [data-no-gesture]')) return; // controls and drawing tools over the video
       box.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) {

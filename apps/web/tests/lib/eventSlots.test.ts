@@ -73,3 +73,11 @@ describe('history', () => {
     expect(h.past.length).toBe(HISTORY_LIMIT);
   });
 });
+
+describe('takeoff slots', () => {
+  it('puts a takeoff before each hurdle when enabled', () => {
+    const keys = slotsFor({ kind: 'hurdles', hurdleCount: 2 }, { takeoffs: true }).map(s => s.key);
+    expect(keys).toEqual(['start', 't1', 'h1', 't2', 'h2', 'finish']);
+    expect(slotsFor({ kind: 'hurdles', hurdleCount: 2 }).map(s => s.key)).toEqual(['start', 'h1', 'h2', 'finish']);
+  });
+});

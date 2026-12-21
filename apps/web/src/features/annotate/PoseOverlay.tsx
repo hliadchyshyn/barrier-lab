@@ -8,7 +8,7 @@ import {
   type PhaseRange, type BadgeStatus,
 } from './angleConfig';
 
-const SKELETON: [number, number][] = [
+export const SKELETON: [number, number][] = [
   [11, 12], [11, 13], [13, 15],
   [12, 14], [14, 16],
   [11, 23], [12, 24], [23, 24],

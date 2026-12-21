@@ -93,3 +93,18 @@ describe('computeTrends', () => {
     expect(trends[0].rhythmScore).toBeDefined();
   });
 });
+
+describe('rhythm and fatigue on uneven spacing', () => {
+  it('judges by speed: equal speed over 8 m and 10 m gaps is perfect rhythm and no fatigue', () => {
+    const marks = [10, 18, 28, 36, 46, 54, 64];
+    const run: Run = {
+      id: 'u', name: 'uneven', date: '2026-01-01', kind: 'hurdles', discipline: 'custom', hurdleCount: 7, notes: '', createdAt: 0,
+      course: { distance: 80, hurdleCount: 7, firstHurdle: 10, spacing: [8, 10, 8, 10, 8, 10], marks },
+      // 8 m/s everywhere: 1.0 s and 1.25 s splits
+      events: marks.map((m, i) => ({ type: 'hurdle' as const, hurdleIndex: i + 1, videoTime: m / 8 })),
+    };
+    const stats = computeStats(run);
+    expect(computeRhythmScore(stats)).toBeCloseTo(100, 6);
+    expect(computeFatigueIndex(stats)).toBeCloseTo(1, 6);
+  });
+});

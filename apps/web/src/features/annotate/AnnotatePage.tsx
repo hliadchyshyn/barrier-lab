@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ActionIcon, Alert, Box, Button, Center, Group, Loader, Stack, Text, Title } from '@mantine/core';
-import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
+import { ActionIcon, Alert, Box, Button, Center, Group, Loader, Stack, Switch, Text, Title } from '@mantine/core';
+import { IconAdjustmentsHorizontal, IconTools } from '@tabler/icons-react';
 import { useRunsStore } from '../../store/runs';
-import { loadVideoUrl } from '../../lib/videoStorage';
-import { api } from '../../lib/apiClient';
+import { useVideoSource } from './useVideoSource';
 import { stepFrameTime } from '../../lib/frameTiming';
 import { initHistory, pushHistory, redo, undo, type History } from '../../lib/eventHistory';
 import { eventKey, moveEvent, nextSlot, placeEvent, removeEvent, slotsFor, type Slot } from '../../lib/eventSlots';
 import { VideoPlayer } from './VideoPlayer';
+import { addPoint, EMPTY_DRAWINGS, ToolBar, ToolLayer, type Drawings, type Tool } from './VideoTools';
 import { EventTimeline } from './EventTimeline';
 import { PickLayer, PoseCanvas } from './PoseOverlay';
 import { PhaseTimeline } from './PhaseTimeline';
@@ -29,38 +29,6 @@ import type { AnalysisEvent, Calibration, Run } from '../../types';
 
 type Events = AnalysisEvent[];
 
-function useVideoSource(runId: string | undefined, file: File | undefined): string | null {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setSrc(url);
-      return () => URL.revokeObjectURL(url);
-    }
-    if (!runId) return undefined;
-    let mounted = true;
-    let objectUrl: string | null = null;
-    (async () => {
-      const opfsUrl = await loadVideoUrl(runId);
-      if (opfsUrl) {
-        objectUrl = opfsUrl;
-        if (mounted) setSrc(opfsUrl);
-        return;
-      }
-      try {
-        const { url } = await api.get<{ url: string }>(`/api/runs/${runId}/video-url`);
-        if (mounted) setSrc(url);
-      } catch {
-        // no video available: the page shows a notice
-      }
-    })();
-    return () => {
-      mounted = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [runId, file]);
-  return src;
-}
 
 function buildCalibration(run: Run, fps: number, slowMo: number): Calibration {
   const { slowMoFactor: _previous, ...rest } = run.calibration ?? {};
@@ -71,6 +39,8 @@ function buildCalibration(run: Run, fps: number, slowMo: number): Calibration {
     ...(slowMo > 1 ? { slowMoFactor: slowMo } : {}),
   };
 }
+
+const TAKEOFFS_KEY = 'barrier-lab.markTakeoffs';
 
 const STATUS_COLOR: Record<SaveStatus, string> = { saved: 'dimmed', pending: 'dimmed', offline: 'orange' };
 
@@ -111,6 +81,9 @@ export function AnnotatePage() {
   const pose = usePose(runId);
   const frameData = frameAtTime(pose.videoFrames, currentTime, pose.fps);
   const [poseRange, setPoseRange] = useState<[number, number] | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [drawings, setDrawings] = useState<Drawings>(EMPTY_DRAWINGS);
 
   // Autosave: Dexie at once, server after a pause
   const payload: DraftPayload | null = run && history ? { events, calibration: buildCalibration(run, fps, slowMo) } : null;
@@ -118,7 +91,9 @@ export function AnnotatePage() {
   const upload = useCallback((id: string, p: DraftPayload) => updateRun(id, p), [updateRun]);
   const { status, flush } = useAutosave(runId, payload, baseline, upload);
 
-  const slots = useMemo(() => (run ? slotsFor(run) : []), [run]);
+  const [markTakeoffs, setMarkTakeoffs] = useState(() => localStorage.getItem(TAKEOFFS_KEY) === '1');
+  const takeoffs = markTakeoffs || events.some(e => e.type === 'takeoff');
+  const slots = useMemo(() => (run ? slotsFor(run, { takeoffs }) : []), [run, takeoffs]);
   const next = nextSlot(slots, events);
   const sprint = run?.kind === 'sprint';
   const marks = sprint ? run?.course?.marks : undefined;
@@ -216,6 +191,10 @@ export function AnnotatePage() {
           <Text size="xs" c={STATUS_COLOR[status]}>{t(`annotate.saveStatus.${status}`)}</Text>
         </Stack>
         <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+          <ActionIcon size={40} variant={toolsOpen ? 'filled' : 'default'} aria-label={t('tools.title')} aria-pressed={toolsOpen}
+            onClick={() => { setToolsOpen(o => !o); setTool(null); }}>
+            <IconTools size={20} />
+          </ActionIcon>
           <ActionIcon size={40} variant="default" onClick={() => setSheetOpen(true)} aria-label={t('annotate.sheet.title')}>
             <IconAdjustmentsHorizontal size={20} />
           </ActionIcon>
@@ -235,7 +214,7 @@ export function AnnotatePage() {
           onDurationChange={setDuration}
           videoElRef={videoElRef}
           fps={fps}
-          overlay={pose.picking ? (
+          overlay={<>{pose.picking ? (
             <>
               <PoseCanvas allLandmarks={frameAtTime(pose.rawFrames, currentTime)?.poses ?? null} selectedPoseIdx={-1} videoRef={videoElRef} />
               <PickLayer videoRef={videoElRef} label={t('pose.tapAthlete')} onPick={p => pose.pickAt(currentTime, p)} />
@@ -243,7 +222,14 @@ export function AnnotatePage() {
           ) : frameData && (
             <PoseCanvas allLandmarks={[frameData.landmarks]} selectedPoseIdx={0} videoRef={videoElRef} />
           )}
+          {toolsOpen && <ToolLayer videoRef={videoElRef} tool={tool} drawings={drawings} onTap={p => tool && setDrawings(d => addPoint(d, tool, p))} />}
+          </>}
         />
+        {toolsOpen && (
+          <ToolBar tool={tool} onTool={setTool} drawings={drawings} onClear={() => setDrawings(EMPTY_DRAWINGS)}
+            onStopwatchStart={() => setDrawings(d => ({ ...d, stopwatchFrom: now() }))}
+            currentTime={currentTime} fps={fps} timeScale={1 / slowMo} />
+        )}
         {pose.videoFrames.length > 0 && (
           <PhaseTimeline frames={pose.videoFrames} duration={duration} currentTime={currentTime} onSeek={seek} />
         )}
@@ -280,8 +266,14 @@ export function AnnotatePage() {
       <AnnotateSheet
         opened={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        timing={<TimingInputs fps={fps} fpsDetected={fpsDetected} onFpsChange={setFps}
-          slowMo={slowMo} onSlowMoChange={setSlowMo} frameMs={1000 / (fps * slowMo)} />}
+        timing={<Stack gap="sm">
+          <TimingInputs fps={fps} fpsDetected={fpsDetected} onFpsChange={setFps}
+            slowMo={slowMo} onSlowMoChange={setSlowMo} frameMs={1000 / (fps * slowMo)} />
+          {!sprint && (
+            <Switch checked={markTakeoffs} label={t('annotate.markTakeoffs')} description={t('annotate.markTakeoffsHint')}
+              onChange={e => { const on = e.currentTarget.checked; localStorage.setItem(TAKEOFFS_KEY, on ? '1' : '0'); setMarkTakeoffs(on); }} />
+          )}
+        </Stack>}
         events={events}
         eventLabel={labelOf}
         onPickEvent={pickEvent}

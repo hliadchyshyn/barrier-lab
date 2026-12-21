@@ -9,6 +9,7 @@ export interface PoseCacheEntry {
   createdAt: number;
   range?: [number, number]; // analysed video time, s
   size?: { width: number; height: number }; // upright frame size, px
+  pick?: { frame: number; pose: number };   // chosen athlete
 }
 
 /** Marking not yet confirmed by the server; survives a closed tab and offline use. */

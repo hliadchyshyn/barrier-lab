@@ -16,7 +16,8 @@ export type NormalizedLandmark = { x: number; y: number; z?: number; visibility?
 const NUM_POSES = 4;
 const FALLBACK_RATE = 0.25;
 const MODEL_KEY = 'barrier-lab.poseModel';
-const cacheKey = (model: PoseModel) => `pose_landmarker_${model}/float16/1`;
+export const MODEL_STORAGE_KEY = MODEL_KEY;
+export const cacheKey = (model: PoseModel) => `pose_landmarker_${model}/float16/1`;
 
 type Status = 'idle' | 'loading' | 'analyzing';
 
@@ -75,7 +76,7 @@ export function usePose(runId: string | undefined) {
       setRaw(frames);
       setSize(entry?.size ?? { width: 1, height: 1 });
       setRange(entry?.range ?? null);
-      setPick(defaultPick(frames));
+      setPick(entry?.pick ?? defaultPick(frames));
     }).catch(() => undefined);
     return () => { live = false; };
   }, [runId, model]);
@@ -166,9 +167,12 @@ export function usePose(runId: string | undefined) {
     if (!shown) return; // outside the analysed clip: keep waiting for a tap
     const frame = raw.indexOf(shown);
     const pose = poseAt(shown.poses, point);
-    if (pose >= 0) setPick({ frame, pose });
+    if (pose >= 0) {
+      setPick({ frame, pose });
+      if (runId) db.poseCache.update([runId, cacheKey(model)], { pick: { frame, pose } }).catch(() => undefined);
+    }
     setPicking(false);
-  }, [raw]);
+  }, [raw, runId, model]);
 
   return {
     model, setModel, cutoffHz, setCutoffHz,

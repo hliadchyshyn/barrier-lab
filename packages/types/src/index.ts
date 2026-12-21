@@ -26,20 +26,20 @@ export interface Calibration {
 }
 
 export type EventType =
-  | 'start' | 'finish' | 'hurdle'
+  | 'start' | 'finish' | 'hurdle' | 'takeoff'
   | 'mark'
   | 'touchdown' | 'toeoff'
   | 'reaction' | 'first-move'
   | 'sp-start' | 'sp-power-position' | 'sp-front-foot-down' | 'sp-release';
 
 export const EVENT_TYPES: readonly EventType[] = [
-  'start', 'finish', 'hurdle', 'mark', 'touchdown', 'toeoff', 'reaction', 'first-move',
+  'start', 'finish', 'hurdle', 'takeoff', 'mark', 'touchdown', 'toeoff', 'reaction', 'first-move',
   'sp-start', 'sp-power-position', 'sp-front-foot-down', 'sp-release',
 ];
 
 export interface AnalysisEvent {
   type: EventType;
-  hurdleIndex?: number; // 1-based, only for type === 'hurdle' (= touchdown of the lead leg after hurdle n)
+  hurdleIndex?: number; // 1-based: 'hurdle' = touchdown of the lead leg after hurdle n; 'takeoff' = last contact before hurdle n
   markIndex?: number;   // index into course.marks, for type === 'mark'
   foot?: 'L' | 'R';
   source?: 'manual' | 'auto'; // absent on records created before stage 1 = manual
