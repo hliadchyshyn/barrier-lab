@@ -3,6 +3,7 @@ import { IconDotsVertical, IconTrash, IconChartBar, IconVideo, IconChartLine } f
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { computeStats, formatTime } from '../../lib/compute';
+import { analyzeSprint } from '../../lib/sprint';
 import type { Run } from '../../types';
 
 interface Props {
@@ -13,8 +14,8 @@ interface Props {
 export function RunCard({ run, onDelete }: Props) {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const stats = computeStats(run);
-  const totalLabel = stats.totalTime ? formatTime(stats.totalTime) : '—';
+  const total = run.kind === 'sprint' ? analyzeSprint(run).totalTime : computeStats(run).totalTime;
+  const totalLabel = total ? formatTime(total) : '—';
 
   return (
     <Card shadow="sm" radius="md" withBorder>
@@ -38,7 +39,7 @@ export function RunCard({ run, onDelete }: Props) {
         </Menu>
       </Group>
       <Group gap="xs">
-        <Badge variant="light" tt="none">{run.discipline === 'custom' && run.course ? `${run.course.distance} ${t('unit.m')} · ${run.course.hurdleCount}H` : t(`discipline.${run.discipline}`, { defaultValue: run.discipline })}</Badge>
+        <Badge variant="light" tt="none">{run.kind === 'sprint' && run.course ? `${t('kind.sprint')} · ${run.course.distance} ${t('unit.m')}` : run.discipline === 'custom' && run.course ? `${run.course.distance} ${t('unit.m')} · ${run.course.hurdleCount}H` : t(`discipline.${run.discipline}`, { defaultValue: run.discipline })}</Badge>
         <Text size="sm" c="dimmed">{run.date}</Text>
         <Text size="sm" fw={500} ml="auto">{totalLabel}</Text>
       </Group>

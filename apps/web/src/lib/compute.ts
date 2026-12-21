@@ -1,5 +1,6 @@
 import type { Run, HurdleEvent, RunStats, SplitStat, SplitDelta } from '../types';
 import { resolveCourse } from './course';
+import { timeScale } from './sprint';
 
 export function formatTime(seconds: number): string {
   if (seconds < 60) return seconds.toFixed(2);
@@ -34,13 +35,14 @@ export function computeStats(run: Run): RunStats {
   const ordered: HurdleEvent[] = [start, ...hurdles, ...(finish ? [finish] : [])];
   const splits: SplitStat[] = [];
   const course = resolveCourse(run);
+  const scale = timeScale(run.calibration);
 
   for (let i = 0; i < ordered.length - 1; i++) {
     const from = ordered[i];
     const to   = ordered[i + 1];
     const fromLabel = from.type === 'start' ? 'Start' : `H${from.hurdleIndex}`;
     const toLabel   = to.type === 'finish'  ? 'Finish' : `H${to.hurdleIndex}`;
-    const duration = to.videoTime - from.videoTime;
+    const duration = (to.videoTime - from.videoTime) * scale;
     const isInterHurdle = from.type === 'hurdle' && to.type === 'hurdle';
     // H n marks touchdown after hurdle n; the landing offset cancels only between two touchdowns,
     // so distance is exact for hurdle→hurdle splits and unknown for start→H1 / Hn→finish.
@@ -72,7 +74,7 @@ export function computeStats(run: Run): RunStats {
   }
 
   return {
-    totalTime: finish ? finish.videoTime - start.videoTime : null,
+    totalTime: finish ? (finish.videoTime - start.videoTime) * scale : null,
     splits,
     interHurdleSplits,
     consistency,

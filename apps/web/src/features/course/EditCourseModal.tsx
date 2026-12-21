@@ -28,7 +28,6 @@ export function EditCourseModal({ run, onDone }: Props) {
         discipline: choice.discipline,
         course: choice.course,
         hurdleCount: choice.course.hurdleCount,
-        kind: choice.course.hurdleCount > 0 ? 'hurdles' : 'sprint',
       });
       onDone();
     } catch (e) {

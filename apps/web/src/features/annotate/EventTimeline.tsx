@@ -9,21 +9,26 @@ interface Props {
   onSeek: (time: number) => void;
   selectedEventIdx: number | null;
   onSelectEvent: (idx: number) => void;
+  marks?: number[]; // sprint: positions (m) for mark labels
 }
 
 function eventColor(e: HurdleEvent) {
   if (e.type === 'start')  return 'green';
   if (e.type === 'finish') return 'red';
+  if (e.type === 'mark')   return 'teal';
+  if (e.type === 'first-move') return 'gray';
   return 'blue';
 }
 
-export function EventTimeline({ events, duration, currentTime, onSeek, selectedEventIdx, onSelectEvent }: Props) {
+export function EventTimeline({ events, duration, currentTime, onSeek, selectedEventIdx, onSelectEvent, marks }: Props) {
   const { t } = useTranslation();
   const pct = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   function eventLabel(e: HurdleEvent) {
     if (e.type === 'start')  return t('event.start');
     if (e.type === 'finish') return t('event.finish');
+    if (e.type === 'mark') return `${marks?.[e.markIndex ?? -1] ?? '?'} ${t('unit.m')}`;
+    if (e.type === 'first-move') return t('event.firstMove');
     return `H${e.hurdleIndex}`;
   }
 

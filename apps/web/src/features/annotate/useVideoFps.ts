@@ -33,14 +33,20 @@ async function probeFps(video: HTMLVideoElement): Promise<number | null> {
   return estimateFps(times);
 }
 
-/** Real frame rate of the loaded video; detected once per source, overridable by the user. */
-export function useVideoFps(videoRef: React.RefObject<HTMLVideoElement | null>, src: string | null) {
-  const [fps, setFps] = useState(DEFAULT_FPS);
+/** Real frame rate of the loaded video; saved value, else detected once per source; overridable. */
+export function useVideoFps(
+  videoRef: React.RefObject<HTMLVideoElement | null>,
+  src: string | null,
+  savedFps?: number,
+) {
+  const [fps, setFps] = useState(savedFps ?? DEFAULT_FPS);
   const [detected, setDetected] = useState(false);
+  useEffect(() => { if (savedFps) setFps(savedFps); }, [savedFps]);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !src) return;
+    // A saved value was confirmed (or corrected) by the user, so it wins over detection
+    if (!video || !src || savedFps) return;
     let cancelled = false;
     setDetected(false);
     const run = () => {
@@ -56,7 +62,7 @@ export function useVideoFps(videoRef: React.RefObject<HTMLVideoElement | null>, 
       cancelled = true;
       video.removeEventListener('loadedmetadata', run);
     };
-  }, [videoRef, src]);
+  }, [videoRef, src, savedFps]);
 
   return { fps, setFps, detected };
 }

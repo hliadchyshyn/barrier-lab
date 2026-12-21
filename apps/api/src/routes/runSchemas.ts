@@ -9,6 +9,7 @@ export const courseSchema = z.strictObject({
   spacing:      z.union([z.number().positive(), z.array(z.number().positive()).max(14)]).optional(),
   hurdleHeight: z.number().positive().max(2).optional(),
   marks:        z.array(z.number().min(0).max(1000)).max(200),
+  startType:    z.enum(['blocks', 'standing', 'flying']).optional(),
 });
 
 export const calibrationSchema = z.strictObject({
@@ -20,6 +21,8 @@ export const calibrationSchema = z.strictObject({
   slowMoFactor: z.number().positive().max(100).optional(),
   bodyMassKg:   z.number().positive().max(300).optional(),
   heightM:      z.number().positive().max(3).optional(),
+  windMs:       z.number().min(-20).max(20).optional(),
+  startDistanceM: z.number().min(0).max(1000).optional(),
 });
 
 export const eventSchema = z.strictObject({
