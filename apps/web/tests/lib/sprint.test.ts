@@ -135,3 +135,19 @@ describe('marks after the speed peak (TC-13)', () => {
     expect(flat.fitExcluded).toEqual([]);
   });
 });
+
+describe('top-speed window', () => {
+  it('spans the segments at ≥ 95% of the best speed, in video seconds', () => {
+    // gun at 1 s: 0–10 m 2.0 s (5 m/s), 10–20 m 1.1 s (9.09), 20–30 m 1.0 s (10), 30–40 m 1.04 s (9.62)
+    const c = sprintCourse(40, [10, 20, 30, 40], 'blocks');
+    const a = analyzeSprint({ course: c, events: [{ type: 'start', videoTime: 1 }, mark(0, 3), mark(1, 4.1), mark(2, 5.1), mark(3, 6.14)] });
+    expect(a.topWindow!.from).toBeCloseTo(4.1, 9);
+    expect(a.topWindow!.to).toBeCloseTo(6.14, 9);
+    expect(a.onset).toBe(1);
+  });
+
+  it('has no onset for a flying start', () => {
+    const fly = sprintCourse(30, [10, 20, 30], 'flying');
+    expect(analyzeSprint({ course: fly, events: [mark(0, 1), mark(1, 2), mark(2, 3)] }).onset).toBeNull();
+  });
+});

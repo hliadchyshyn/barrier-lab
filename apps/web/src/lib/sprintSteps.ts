@@ -38,7 +38,7 @@ function stanceX(frames: PoseFrame[], foot: Foot, from: number, to: number | und
   return xs.length ? median(xs) : undefined;
 }
 
-function nearest(frames: PoseFrame[], time: number, tolerance: number): PoseFrame | null {
+export function nearest(frames: PoseFrame[], time: number, tolerance: number): PoseFrame | null {
   let best: PoseFrame | null = null;
   for (const f of frames) if (!best || Math.abs(f.time - time) < Math.abs(best.time - time)) best = f;
   return best && Math.abs(best.time - time) <= tolerance ? best : null;
@@ -48,6 +48,7 @@ export interface StepRow {
   n: number;
   foot: Foot;
   time: number;          // touchdown, video s
+  toeOff?: number;       // toe-off of the same foot, video s
   xM?: number;           // foot position along the track, m from the start line
   lengthM?: number;      // from the previous touchdown
   stepTime?: number;     // real s from the previous touchdown
@@ -69,6 +70,7 @@ export function stepsFromContacts(
     const xM = at ? stanceX(frames, foot, td.videoTime, off?.videoTime, size, at, fps) : undefined;
     return {
       n: i + 1, foot, time: td.videoTime,
+      ...(off ? { toeOff: off.videoTime } : {}),
       ...(xM !== undefined ? { xM } : {}),
       ...(off ? { contactTime: (off.videoTime - td.videoTime) * timeScale } : {}),
       ...(off && Number.isFinite(next) ? { flightTime: (next - off.videoTime) * timeScale } : {}),

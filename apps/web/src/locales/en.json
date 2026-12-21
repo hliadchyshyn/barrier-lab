@@ -597,8 +597,29 @@
   "advice.elite.note.h6": "Measured at hurdle 6, at top speed. In the 60 m and over the first hurdles the speed is lower, so the clearance time can differ a little.",
   "advice.elite.note.h5": "Measured at hurdle 5, at top speed. In the 60 m and over the first hurdles the speed is lower, so the clearance time can differ a little.",
   "advice.elite.note.national": "The authors note this level is well below international: a guide for amateurs and sub-elite athletes, not a technique standard.",
-  "advice.elite.fpsHint": "Elite clearance times vary by only ±20 ms, so below 60 real fps (1 frame = 33 ms) the value is not compared.",
+  "advice.elite.fpsHint": "Below the stated frame rate a 1-frame error is larger than the spread in the sample, so the value is not compared.",
   "advice.elite.scaleLabel": "Athlete's value: {{sd}} SD from the mean",
 
-  "pose.jointsHint": "Joints: inner angle, 180° = straight limb. Hip goes past 180° when the thigh is behind the trunk line. Shoulder: + arm ahead of the trunk line, − behind."
+  "pose.jointsHint": "Joints: inner angle, 180° = straight limb. Hip goes past 180° when the thigh is behind the trunk line. Shoulder: + arm ahead of the trunk line, − behind.",
+
+  "advice.metric.gc1TrunkTD": "1st contact: trunk to horizontal, touchdown",
+  "advice.metric.gc1TrunkTO": "1st contact: trunk to horizontal, toe-off",
+  "advice.metric.gc1ShankTD": "1st contact: shank to horizontal, touchdown",
+  "advice.metric.gc1ShankTO": "1st contact: shank to horizontal, toe-off",
+  "advice.metric.gc1AnkleTD": "1st contact: ankle, touchdown",
+  "advice.metric.gc1Contact": "1st contact: contact time",
+  "advice.metric.mvStepLength": "Top speed: step length",
+  "advice.metric.mvStepFrequency": "Top speed: step frequency",
+  "advice.metric.mvContact": "Top speed: contact time",
+  "advice.metric.mvFlight": "Top speed: flight time",
+  "advice.metric.mvHipTD": "Top speed: hip, touchdown",
+  "advice.metric.mvKneeTD": "Top speed: knee, touchdown",
+  "advice.metric.mvAnkleTD": "Top speed: ankle, touchdown",
+  "advice.metric.mvHipTO": "Top speed: hip, toe-off",
+  "advice.metric.mvKneeTO": "Top speed: knee, toe-off",
+  "advice.metric.mvAnkleTO": "Top speed: ankle, toe-off",
+  "advice.elite.pop.wi18Men": "2018 World Indoor 60 m finalists, men, n = 8",
+  "advice.elite.pop.gerMen": "German elite sprinters, 30 m flying (10.6 ± 0.4 m/s), men, n = 26",
+  "advice.elite.note.firstContact": "Block starts only. The first contact is the first touchdown within 1 s of first movement. Trunk and shank from the horizontal in the running direction (upright trunk = 90°). Leg angles are taken only when the stance leg is nearer the camera.",
+  "advice.elite.note.maxVelocity": "Steps on segments at ≥ 95% of the best speed. Joints: inner angle, 180° = straight limb. The ankle is measured to the tip of the foot, so it can differ from marker data by a few degrees. Numbers from the team's notes, not yet checked against the paper."
 }

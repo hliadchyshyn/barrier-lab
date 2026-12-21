@@ -4,12 +4,16 @@ import { computeHurdleMetrics } from './hurdleMetrics';
 import { analyzeSprint, frameMs, timeScale } from './sprint';
 import { fitRelease, shotEventTimes } from './shotput';
 import type { StepRow } from './sprintSteps';
+import { firstContactAngles, maxVelocityAngles, topSpeedSteps, type PoseInput } from './sprintAngles';
 
 export { METRICS } from '../types';
 export type { AdviceRule, MetricKey };
 export const METRIC_UNIT: Record<MetricKey, 's' | 'm' | 'mps' | 'pct' | 'deg' | 'perS'> = {
   totalTime: 's', clearanceTime: 's', intervalTime: 's', vmax: 'mps', speedDrop: 'pct', stepLength: 'm', stepFrequency: 'perS',
   contactTime: 's', flightTime: 's', stepAsymmetry: 'pct', v0: 'mps', releaseAngle: 'deg', releaseHeight: 'm', predictedDistance: 'm',
+  gc1TrunkTD: 'deg', gc1TrunkTO: 'deg', gc1ShankTD: 'deg', gc1ShankTO: 'deg', gc1AnkleTD: 'deg', gc1Contact: 's',
+  mvStepLength: 'm', mvStepFrequency: 'perS', mvContact: 's', mvFlight: 's',
+  mvHipTD: 'deg', mvKneeTD: 'deg', mvAnkleTD: 'deg', mvHipTO: 'deg', mvKneeTO: 'deg', mvAnkleTO: 'deg',
 };
 export type RunMetrics = Partial<Record<MetricKey, number>>;
 
@@ -56,6 +60,16 @@ const shotRefs = (id: string, massKg: number, rows: ShotRow[], source: string, p
     applies: r => shot(r, massKg) && extra(r),
   }));
 
+const WALKER_2021 = 'Walker J. et al. (2021) Kinematic factors associated with start performance in World-class male sprinters. Table 2 (accepted manuscript, eprints.glos.ac.uk/9874)';
+// shortcut: copied from the team's research notes; the journal and PMC refused automated download. Check against
+// Mattes et al. 2021 Table 2–3 when someone has the paper open.
+const MATTES_2021 = 'Mattes K., Wolff S., Alizadeh S. (2021) Kinematic Stride Characteristics of Maximal Sprint Running of Elite Sprinters. J Hum Kinet 77:15–24';
+
+type Row = [MetricKey, number, number, number]; // metric, mean, sd, minFps
+const sprintRefs = (id: string, rows: Row[], source: string, population: string, note: string,
+  applies: (r: Run) => boolean = () => true): EliteRef[] =>
+  rows.map(([metric, m, sd, minFps]) => ({ id: `${id}-${metric}`, kind: 'sprint', metric, ref: { mean: m, sd }, source, population, note, minFps, applies }));
+
 export const ELITE_REFS: EliteRef[] = [
   hurdleRef('clearance-men', 0.33, 1.067, 9.14, 'wc17Men', 'h6'),
   hurdleRef('clearance-women', 0.28, 0.838, 8.5, 'wc17Women', 'h5'),
@@ -66,6 +80,16 @@ export const ELITE_REFS: EliteRef[] = [
     r => r.shot?.technique === 'glide', 'national'),
   ...shotRefs('idn-women', 4, [['v0', 9.92, 0.68], ['releaseAngle', 38.4, 2.9], ['releaseHeight', 1.94, 0.1]], IDN, 'idnWomen',
     r => r.shot?.technique === 'glide', 'national'),
+  // 1 frame must stay within about one SD: 60 fps for angles (they change slowly), 120 fps for 0.014 s contacts
+  ...sprintRefs('wi18', [
+    ['gc1TrunkTD', 39, 3, 60], ['gc1TrunkTO', 43, 3, 60], ['gc1ShankTD', 35, 3, 60], ['gc1ShankTO', 26, 3, 60],
+    ['gc1AnkleTD', 87, 8, 60], ['gc1Contact', 0.175, 0.014, 120],
+  ], WALKER_2021, 'wi18Men', 'firstContact', r => r.course?.startType === 'blocks'),
+  ...sprintRefs('ger', [
+    ['mvStepLength', 2.32, 0.11, 0], ['mvStepFrequency', 4.56, 0.22, 120], ['mvContact', 0.096, 0.007, 120], ['mvFlight', 0.124, 0.007, 120],
+    ['mvHipTD', 147, 8, 60], ['mvKneeTD', 156, 6, 60], ['mvAnkleTD', 127, 7, 60],
+    ['mvHipTO', 181, 5, 60], ['mvKneeTO', 155, 7, 60], ['mvAnkleTO', 147, 7, 60],
+  ], MATTES_2021, 'gerMen', 'maxVelocity'),
 ];
 
 export interface EliteComparison {
@@ -85,8 +109,8 @@ export function eliteComparisons(run: Run, metrics: RunMetrics): EliteComparison
   });
 }
 
-/** One number per metric for the run; `steps` comes from the pose and contacts (sprint only). */
-export function runMetrics(run: Run, steps: StepRow[] = []): RunMetrics {
+/** One number per metric for the run; `steps` and `pose` come from the pose and contacts (sprint only). */
+export function runMetrics(run: Run, steps: StepRow[] = [], pose: PoseInput | null = null): RunMetrics {
   const kind = run.kind ?? 'hurdles';
   if (kind === 'hurdles') {
     const rows = computeHurdleMetrics(run).rows;
@@ -100,7 +124,14 @@ export function runMetrics(run: Run, steps: StepRow[] = []): RunMetrics {
     const a = analyzeSprint(run);
     const side = (f: 'L' | 'R') => mean(steps.filter(s => s.foot === f).map(s => s.lengthM));
     const [l, r] = [side('L'), side('R')];
+    const top = topSpeedSteps(steps, a.topWindow);
     return {
+      ...firstContactAngles(steps, a.onset, timeScale(run.calibration), pose),
+      ...maxVelocityAngles(top, pose),
+      mvStepLength: mean(top.map(s => s.lengthM)),
+      mvStepFrequency: mean(top.map(s => s.frequency)),
+      mvContact: mean(top.map(s => s.contactTime)),
+      mvFlight: mean(top.map(s => s.flightTime)),
       totalTime: a.totalTime ?? undefined,
       vmax: a.segments.length ? Math.max(...a.segments.map(s => s.speed)) : undefined,
       speedDrop: a.speedDrop ?? undefined,

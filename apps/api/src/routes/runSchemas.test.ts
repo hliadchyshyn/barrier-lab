@@ -75,6 +75,7 @@ describe('run schemas', () => {
   it("accepts a coach's advice rules and rejects a metric of another kind of session", () => {
     const rule = { id: '6f1c2d3e-4b5a-4c6d-8e7f-8091a2b3c4d5', kind: 'sprint', metric: 'contactTime', op: '>', value: 0.12, text: 'Довгий контакт' };
     expect(adviceRulesSchema.safeParse([rule]).success).toBe(true);
+    expect(adviceRulesSchema.safeParse([{ ...rule, metric: 'mvHipTO', value: 175 }]).success).toBe(true); // angle metrics
     expect(adviceRulesSchema.safeParse([{ ...rule, metric: 'v0' }]).success).toBe(false);
     expect(adviceRulesSchema.safeParse([{ ...rule, op: '>=' }]).success).toBe(false);
     expect(adviceRulesSchema.safeParse([{ ...rule, text: '' }]).success).toBe(false);

@@ -75,4 +75,22 @@ describe('advice', () => {
     expect(m.contactTime).toBeCloseTo(0.11, 9);
     expect(m.stepAsymmetry).toBeCloseTo((0.2 / 2.1) * 100, 9);
   });
+
+  it('sprint: first-contact references for block starts only, top-speed ones for any start', () => {
+    const sprint = (startType: 'blocks' | 'standing'): Run => ({
+      ...hurdles('custom'), kind: 'sprint', events: [], calibration: { mode: 'marks', fps: 120 },
+      course: { distance: 60, hurdleCount: 0, marks: [10, 20, 30, 40, 50, 60], startType },
+    });
+    const m = { gc1TrunkTD: 41, mvHipTO: 178 };
+    const blocks = eliteComparisons(sprint('blocks'), m);
+    expect(blocks.find(c => c.metric === 'gc1TrunkTD')).toMatchObject({ value: 41, ref: { mean: 39, sd: 3 }, population: 'wi18Men' });
+    expect(blocks.find(c => c.metric === 'mvHipTO')).toMatchObject({ value: 178, ref: { mean: 181, sd: 5 }, population: 'gerMen' });
+    const standing = eliteComparisons(sprint('standing'), m);
+    expect(standing.some(c => c.population === 'wi18Men')).toBe(false);
+    expect(standing.some(c => c.population === 'gerMen')).toBe(true);
+    // 60 fps: angles still compared, 0.096 s contacts are not
+    const at60 = eliteComparisons({ ...sprint('blocks'), calibration: { mode: 'marks', fps: 60 } }, { mvContact: 0.1, mvHipTO: 178 });
+    expect(at60.find(c => c.metric === 'mvContact')!.needsFps).toBe(120);
+    expect(at60.find(c => c.metric === 'mvHipTO')!.value).toBe(178);
+  });
 });
