@@ -39,3 +39,24 @@ describe('detectGunshot', () => {
     expect(detectGunshot(track(2, 0.2), RATE)).toBeNull();
   });
 });
+
+describe('detectGunshot rejects what is not a single gun', () => {
+  it('returns null for repeated similar impulses (footsteps, hurdle hits)', () => {
+    const t = track(3, 0.03);
+    for (const at of [1.0, 1.35, 1.7, 2.05]) addShot(t, at, 0.6);
+    expect(detectGunshot(t, RATE)).toBeNull();
+  });
+
+  it('returns null for a crowd that swells without a sharp onset', () => {
+    const t = track(4, 0.02);
+    for (let i = RATE; i < 4 * RATE; i++) t[i] += ((i * 7919) % 1000 / 500 - 1) * 0.6 * Math.min(1, (i - RATE) / (1.5 * RATE));
+    expect(detectGunshot(t, RATE)).toBeNull();
+  });
+
+  it('still finds a gun followed by quieter footsteps', () => {
+    const t = track(3, 0.03);
+    addShot(t, 0.9, 0.9);
+    for (const at of [1.4, 1.7, 2.0]) addShot(t, at, 0.3);
+    expect(Math.abs(detectGunshot(t, RATE)! - 0.9)).toBeLessThan(0.002);
+  });
+});
