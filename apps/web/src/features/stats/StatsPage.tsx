@@ -11,6 +11,7 @@ import { EditShotModal } from '../shotput/EditShotModal';
 import { RunResults } from './RunResults';
 import { ExportMenu } from './ExportMenu';
 import { ShareModal } from '../share/ShareModal';
+import { AdviceCard } from './AdviceCard';
 import { CommentsCard } from '../share/CommentsCard';
 
 export function StatsPage() {
@@ -51,6 +52,7 @@ export function StatsPage() {
 
       <RunResults run={run} others={runs} />
 
+      <AdviceCard run={run} />
       <CommentsCard runId={run.id} />
 
       <Modal opened={shareOpen} onClose={() => setShareOpen(false)} title={t('share.title')}>

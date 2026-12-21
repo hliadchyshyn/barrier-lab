@@ -79,3 +79,21 @@ describe('version 4 migration', () => {
     await Dexie.delete(name);
   });
 });
+
+describe('version 5 migration', () => {
+  it('opens a v4 database, keeps drafts and adds the camera-motion cache', async () => {
+    const { default: Dexie } = await import('dexie');
+    const { BarrierLabDB } = await import('../../src/db/schema');
+    const name = 'migration-v5-test-db';
+    const v4 = new Dexie(name);
+    v4.version(4).stores({ runs: 'id, date, createdAt, kind', poseCache: '[runId+modelVersion], runId', drafts: 'runId' });
+    await v4.table('drafts').put({ runId: 'r', events: [], savedAt: 1 });
+    v4.close();
+    const db5 = new BarrierLabDB(name);
+    expect((await db5.drafts.get('r'))?.savedAt).toBe(1);
+    await db5.panTracks.put({ runId: 'r', refTime: 1, times: [1], toRef: [[1, 0, 0, 0, 1, 0, 0, 0, 1]], createdAt: 0 });
+    expect((await db5.panTracks.get('r'))?.times).toEqual([1]);
+    db5.close();
+    await Dexie.delete(name);
+  });
+});

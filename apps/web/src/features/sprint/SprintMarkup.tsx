@@ -1,9 +1,11 @@
-import { ActionIcon, Button, Group, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
+import { ActionIcon, Button, Checkbox, Group, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TrackRect } from '../../types';
 import { framePoint } from '../annotate/VideoTools';
 import type { ConeState } from './useConeTrack';
+import type { PanState } from './usePanTrack';
 
 export type SprintTool = 'cone' | 'rect';
 type Pt = { x: number; y: number };
@@ -24,6 +26,7 @@ export function SprintLayer({ videoRef, tool, rectPts, cone, onTap }: LayerProps
   const v = videoRef.current;
   const w = v?.videoWidth || 16, h = v?.videoHeight || 9;
   const r = Math.max(w, h) / 90;
+  const clip = useId(); // mode D moves the rectangle partly out of the frame: keep it off the letterbox bars
   return (
     <svg
       data-no-gesture={tool ? true : undefined}
@@ -37,6 +40,8 @@ export function SprintLayer({ videoRef, tool, rectPts, cone, onTap }: LayerProps
         if (p) onTap(p);
       }}
     >
+      <clipPath id={clip}><rect width={w} height={h} /></clipPath>
+      <g clipPath={`url(#${CSS.escape(clip)})`}>
       {rectPts.length > 1 && (
         <polygon points={rectPts.map(p => `${p.x},${p.y}`).join(' ')} fill={rectPts.length === 4 ? 'rgba(64,192,87,0.15)' : 'none'} stroke="#40c057" strokeWidth={r / 3} />
       )}
@@ -46,6 +51,7 @@ export function SprintLayer({ videoRef, tool, rectPts, cone, onTap }: LayerProps
           <text x={p.x + r * 1.3} y={p.y - r * 1.3} fontSize={r * 2.5} fontWeight={700} fill="#40c057" stroke="#000" strokeWidth={r / 5} paintOrder="stroke">{i + 1}</text>
         </g>
       ))}
+      </g>
       {cone && (
         <circle cx={cone.x * w} cy={cone.y * h} r={r * 2} fill="none" stroke="#fd7e14" strokeWidth={r / 2.5}
           strokeDasharray={cone.predicted ? `${r} ${r / 1.5}` : undefined} />
@@ -73,6 +79,12 @@ interface PanelProps {
   onRect: (r: Omit<TrackRect, 'img'>) => void;
   onClearRect: () => void;
   onMarksFromRect: (() => void) | null;
+  // mode D
+  panState: PanState;
+  panReady: boolean;
+  panFrames: number;
+  onComputePan: (() => void) | null;
+  onCancelPan: () => void;
 }
 
 export function SprintPanel(p: PanelProps) {
@@ -110,6 +122,7 @@ export function SprintPanel(p: PanelProps) {
           <Group gap="xs" wrap="nowrap" align="flex-start">
             <Text size="xs" c="dimmed" style={{ flex: 1 }}>
               {p.rectCount < 4 ? t(`sprintCal.rectTap${p.rectCount + 1}`) : t('sprintCal.rectDone')}
+              {p.rect.panning && p.rectCount < 4 && ` ${t('sprintCal.panOneFrame')}`}
             </Text>
             <ActionIcon variant="default" size={30} onClick={p.onClearRect} aria-label={t('tools.clear')}><IconTrash size={16} /></ActionIcon>
           </Group>
@@ -121,11 +134,38 @@ export function SprintPanel(p: PanelProps) {
             <NumberInput size="xs" label={t('sprintCal.startAt')} suffix={m} min={0} max={1000} decimalScale={2} value={p.rect.startM}
               onChange={v => typeof v === 'number' && v >= 0 && p.onRect({ ...p.rect, startM: v })} />
           </SimpleGrid>
+          <Checkbox size="xs" checked={!!p.rect.panning} onChange={e => p.onRect({ ...p.rect, panning: e.currentTarget.checked })}
+            label={t('sprintCal.panning')} />
+          {p.rect.panning && <PanControls p={p} />}
           {p.onMarksFromRect && (
             <Button size="compact-sm" variant="light" w="fit-content" onClick={p.onMarksFromRect}>{t('sprintCal.marksFromRect')}</Button>
           )}
         </Stack>
       )}
+    </Stack>
+  );
+}
+
+/** Mode D: measure the camera motion so the rectangle follows the pan (experimental). */
+function PanControls({ p }: { p: PanelProps }) {
+  const { t } = useTranslation();
+  const s = p.panState;
+  return (
+    <Stack gap={4}>
+      <Text size="xs" c="orange">{t('sprintCal.panExperimental')}</Text>
+      {s.status === 'tracking' ? (
+        <Group gap="xs"><Loader size="xs" /><Text size="xs">{t('sprintCal.panTracking', { done: s.done, total: s.total || '…' })}</Text>
+          <Button size="compact-xs" variant="subtle" onClick={p.onCancelPan}>{t('common.cancel')}</Button></Group>
+      ) : p.rectCount === 4 && (
+        <Group gap="xs" wrap="wrap">
+          <Button size="compact-sm" variant={p.panReady ? 'default' : 'light'} disabled={!p.onComputePan} onClick={() => p.onComputePan?.()}>
+            {t(p.panReady ? 'sprintCal.panRecompute' : 'sprintCal.panCompute')}
+          </Button>
+          {!p.onComputePan && <Text size="xs" c="dimmed">{t('sprintCal.panNeedsPose')}</Text>}
+        </Group>
+      )}
+      {s.status === 'error' && <Text size="xs" c="red">{t(`sprintCal.panError.${s.reason}`)}</Text>}
+      {p.panReady && s.status !== 'tracking' && <Text size="xs" c="dimmed">{t('sprintCal.panDone', { n: p.panFrames })}</Text>}
     </Stack>
   );
 }

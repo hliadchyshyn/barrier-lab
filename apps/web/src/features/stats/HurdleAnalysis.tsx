@@ -9,7 +9,7 @@ import { useCachedPose } from '../annotate/pose/useCachedPose';
 import { useVideoSource } from '../annotate/useVideoSource';
 import { Kinogram, type KinogramFrame } from './Kinogram';
 
-export type Need = 'marking' | 'course' | 'takeoffs' | 'contacts' | 'calibration' | 'pose' | 'circle' | 'shotTaps' | 'rearView' | 'fps60';
+export type Need = 'marking' | 'course' | 'takeoffs' | 'contacts' | 'calibration' | 'pose' | 'circle' | 'shotTaps' | 'rearView' | 'fps60' | 'panTrack';
 
 const num = (v: number | undefined, d = 2) => (v === undefined ? '—' : v.toFixed(d));
 const deg = (v: number | undefined) => (v === undefined ? '—' : `${Math.round(v)}°`);

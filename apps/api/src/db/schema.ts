@@ -2,7 +2,7 @@ import {
   pgTable, pgEnum, uuid, text, boolean,
   date, jsonb, timestamp, integer, doublePrecision, index, uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import type { AnalysisEvent, CourseSpec, Calibration, ShotSpec } from '@barrier-lab/types';
+import type { AdviceRule, AnalysisEvent, CourseSpec, Calibration, ShotSpec } from '@barrier-lab/types';
 
 export interface UserCoursePreset { id: string; name: string; course: CourseSpec }
 
@@ -15,6 +15,7 @@ export const profiles = pgTable('profiles', {
   displayName: text('display_name').notNull(),
   role:        roleEnum('role').default('athlete').notNull(),
   coursePresets: jsonb('course_presets').notNull().$type<UserCoursePreset[]>().default([]),
+  adviceRules: jsonb('advice_rules').notNull().$type<AdviceRule[]>().default([]),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
 });
 

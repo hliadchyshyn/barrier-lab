@@ -6,6 +6,7 @@ import type { AnalysisEvent } from '../../src/types';
 const size = { width: 1000, height: 500 };
 // Identity-like homography: x metres = px / 100 (camera perpendicular, flat track)
 const H = [0.01, 0, 0, 0, 0.01, 0, 0, 0, 1];
+const fixed = () => H;
 
 function body(pelvisX: number, feet: { L: number; R: number }, ankleY = 0.9): Landmark[] {
   const lm: Landmark[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5 }));
@@ -25,7 +26,7 @@ describe('mode C steps', () => {
     ];
     const ev = (type: AnalysisEvent['type'], foot: 'L' | 'R', videoTime: number): AnalysisEvent => ({ type, foot, videoTime });
     const events = [ev('touchdown', 'L', 1.0), ev('toeoff', 'L', 1.1), ev('touchdown', 'R', 1.25), ev('toeoff', 'R', 1.36), ev('touchdown', 'L', 1.5)];
-    const rows = stepsFromContacts(events, frames, size, H, 1, 60);
+    const rows = stepsFromContacts(events, frames, size, fixed, 1, 60);
     expect(rows.map(r => r.foot)).toEqual(['L', 'R', 'L']);
     expect(rows[0].xM).toBeCloseTo(2.5, 9);
     expect(rows[1].lengthM).toBeCloseTo(2.0, 9);
@@ -43,6 +44,27 @@ describe('mode C steps', () => {
     expect(rows[1].lengthM).toBeUndefined();
   });
 
+  it('holds the stance foot still on the track: its position is the median over the contact', () => {
+    // pose jitter on the stance foot: 2.50, 2.53, 2.49, 2.70 (a glitch), 2.51 m
+    const xs = [0.25, 0.253, 0.249, 0.27, 0.251];
+    const frames = xs.map((x, i) => ({ time: 1 + i / 100, landmarks: body(0.3, { L: x, R: 0.1 }) }));
+    const rows = stepsFromContacts([{ type: 'touchdown', foot: 'L', videoTime: 1 }, { type: 'toeoff', foot: 'L', videoTime: 1.04 }], frames, size, fixed, 1, 100);
+    expect(rows[0].xM).toBeCloseTo(2.51, 9);
+  });
+
+  it('follows a panning camera through a per-frame mapping', () => {
+    // the camera pans 1 m per 0.25 s: the same foot spot sits 100 px further left on screen each 0.25 s
+    const pan = (time: number) => [0.01, 0, (time - 1) * 4, 0, 0.01, 0, 0, 0, 1];
+    const frames = [
+      { time: 1.0, landmarks: body(0.2, { L: 0.25, R: 0.1 }) },
+      { time: 1.25, landmarks: body(0.3, { L: 0.15, R: 0.35 }) },
+    ];
+    const rows = stepsFromContacts([{ type: 'touchdown', foot: 'L', videoTime: 1 }, { type: 'touchdown', foot: 'R', videoTime: 1.25 }], frames, size, pan, 1, 60);
+    expect(rows[0].xM).toBeCloseTo(2.5, 9);
+    expect(rows[1].xM).toBeCloseTo(4.5, 9); // 350 px + 1 m of pan
+    expect(groundPositions(frames, size, t => (t > 1.1 ? null : pan(t)))).toHaveLength(1); // no mapping = no position
+  });
+
   it('uses the foot middle', () => {
     expect(footPoint(body(0.5, { L: 0.3, R: 0.7 }), 'R', size)).toEqual({ x: 700, y: 475 });
   });
@@ -51,7 +73,7 @@ describe('mode C steps', () => {
 describe('mode C positions', () => {
   // pelvis moves 10 px per frame at 100 fps → 0.1 m / 0.01 s = 10 m/s
   const frames = Array.from({ length: 30 }, (_, i) => ({ time: i / 100, landmarks: body(0.1 + i * 0.01, { L: 0.3, R: 0.3 }) }));
-  const series = groundPositions(frames, size, H);
+  const series = groundPositions(frames, size, fixed);
   it('projects the pelvis onto the ground line and gives speed', () => {
     expect(series[0].x).toBeCloseTo(1.0, 9);
     const v = speedFromPositions(series, 1, 2);

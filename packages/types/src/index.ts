@@ -1,4 +1,15 @@
 export type AnalysisKind = 'hurdles' | 'sprint' | 'shotput';
+
+/** Per-run numbers an advice rule can test. */
+export const METRICS = {
+  hurdles: ['totalTime', 'clearanceTime', 'intervalTime'],
+  sprint: ['totalTime', 'vmax', 'speedDrop', 'stepLength', 'stepFrequency', 'contactTime', 'flightTime', 'stepAsymmetry'],
+  shotput: ['v0', 'releaseAngle', 'releaseHeight', 'predictedDistance'],
+} as const satisfies Record<AnalysisKind, readonly string[]>;
+export type MetricKey = (typeof METRICS)[AnalysisKind][number];
+
+/** A coach's own rule, saved in the profile: when `metric op value`, show `text`. */
+export interface AdviceRule { id: string; kind: AnalysisKind; metric: MetricKey; op: '<' | '>'; value: number; text: string }
 export type Sex = 'men' | 'women';
 
 /** Track geometry for hurdles and sprint. All distances in metres. */
@@ -25,7 +36,7 @@ export interface Calibration {
   startDistanceM?: number;      // camera → start line; a start marked by ear lags by distance / speed of sound
   circle?: { x1: number; y1: number; x2: number; y2: number }; // shot put: two taps on the circle edges, frame px
   shotTrack?: { t: number; x: number; y: number }[];          // shot put: shot centre after release, video time + frame px
-  homography?: TrackRect;       // sprint mode C: fixed camera, four cones on the track plane
+  homography?: TrackRect;       // sprint mode C (fixed camera) or D (panning), four cones on the track plane
 }
 
 /**
@@ -38,6 +49,8 @@ export interface TrackRect {
   lengthM: number;
   widthM: number;
   startM: number;
+  time?: number;     // video s of the frame the cones were tapped in (mode D maps every frame back to it)
+  panning?: boolean; // mode D: the camera pans; experimental
 }
 
 export type ShotTechnique = 'glide' | 'rotational';

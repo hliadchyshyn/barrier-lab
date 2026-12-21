@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/auth';
 import { LangSwitch } from '../../components/Layout';
+import { AdviceRulesEditor } from './AdviceRulesEditor';
 
 /** Phone "Profile" tab: what the desktop header keeps in its menu. */
 export function ProfilePage() {
@@ -26,6 +27,7 @@ export function ProfilePage() {
         <Text>{t('profile.language')}</Text>
         <LangSwitch />
       </Group>
+      <AdviceRulesEditor />
       {user?.role === 'admin' && (
         <Button variant="light" size="md" leftSection={<IconShield size={18} />} onClick={() => navigate('/admin')}>
           {t('nav.admin')}

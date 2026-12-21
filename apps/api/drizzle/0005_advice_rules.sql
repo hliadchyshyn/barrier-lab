@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "advice_rules" jsonb DEFAULT '[]'::jsonb NOT NULL;

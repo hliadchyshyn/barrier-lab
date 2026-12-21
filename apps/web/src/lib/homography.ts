@@ -28,17 +28,52 @@ function solve(A: number[][], b: number[]): number[] | null {
   return x;
 }
 
-/** Plane-to-plane homography from four point pairs (direct linear transform, h33 = 1). */
+/** Shift to the centroid and scale to mean distance √2 (Hartley): keeps the normal equations well conditioned. */
+function normalizer(pts: Pt[]): Homography {
+  const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+  const d = pts.reduce((a, p) => a + Math.hypot(p.x - cx, p.y - cy), 0) / pts.length || 1;
+  const k = Math.SQRT2 / d;
+  return [k, 0, -k * cx, 0, k, -k * cy, 0, 0, 1];
+}
+
+/**
+ * Plane-to-plane homography from ≥ 4 point pairs (direct linear transform, h33 = 1): exact for four,
+ * least squares for more.
+ */
 export function homographyFromPoints(src: Pt[], dst: Pt[]): Homography | null {
-  if (src.length !== 4 || dst.length !== 4) return null;
-  const A: number[][] = [], b: number[] = [];
-  for (let i = 0; i < 4; i++) {
-    const { x, y } = src[i], { x: u, y: v } = dst[i];
-    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
-    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  if (src.length < 4 || src.length !== dst.length) return null;
+  const Ns = normalizer(src), Nd = normalizer(dst);
+  const AtA = Array.from({ length: 8 }, () => Array(8).fill(0)), Atb = Array(8).fill(0);
+  const add = (row: number[], v: number) => {
+    for (let r = 0; r < 8; r++) { Atb[r] += row[r] * v; for (let c = 0; c < 8; c++) AtA[r][c] += row[r] * row[c]; }
+  };
+  for (let i = 0; i < src.length; i++) {
+    const { x, y } = applyHomography(Ns, src[i]), { x: u, y: v } = applyHomography(Nd, dst[i]);
+    add([x, y, 1, 0, 0, 0, -u * x, -u * y], u);
+    add([0, 0, 0, x, y, 1, -v * x, -v * y], v);
   }
-  const h = solve(A, b);
-  return h ? [...h, 1] : null;
+  const h = solve(AtA, Atb);
+  if (!h) return null;
+  const Hn = invert(Nd);
+  return Hn ? compose(Hn, compose([...h, 1], Ns)) : null;
+}
+
+/** A∘B: apply B first, then A; normalized to h33 = 1. */
+export function compose(A: Homography, B: Homography): Homography {
+  const m = Array.from({ length: 9 }, (_, k) => {
+    const r = Math.floor(k / 3), c = k % 3;
+    return A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+  });
+  return m.map(v => v / m[8]);
+}
+
+export function invert(H: Homography): Homography | null {
+  const [a, b, c, d, e, f, g, h, i] = H;
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const det = a * A + b * B + c * C;
+  if (Math.abs(det) < 1e-12) return null;
+  const m = [A, -(b * i - c * h), b * f - c * e, B, a * i - c * g, -(a * f - c * d), C, -(a * h - b * g), a * e - b * d];
+  return m.map(v => v / m[8]);
 }
 
 export function applyHomography(H: Homography, p: Pt): Pt {
