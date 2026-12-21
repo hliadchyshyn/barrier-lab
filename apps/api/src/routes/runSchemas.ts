@@ -25,6 +25,12 @@ export const calibrationSchema = z.strictObject({
   startDistanceM: z.number().min(0).max(1000).optional(),
   circle:       z.strictObject({ x1: z.number(), y1: z.number(), x2: z.number(), y2: z.number() }).optional(),
   shotTrack:    z.array(z.strictObject({ t: z.number().min(0), x: z.number(), y: z.number() })).max(100).optional(),
+  homography:   z.strictObject({
+    img:     z.array(z.strictObject({ x: z.number(), y: z.number() })).length(4),
+    lengthM: z.number().positive().max(200),
+    widthM:  z.number().positive().max(50),
+    startM:  z.number().min(0).max(1000),
+  }).optional(),
 });
 
 export const shotSchema = z.strictObject({

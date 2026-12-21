@@ -1,6 +1,6 @@
 import {
   pgTable, pgEnum, uuid, text, boolean,
-  date, jsonb, timestamp, integer,
+  date, jsonb, timestamp, integer, doublePrecision, index, uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { AnalysisEvent, CourseSpec, Calibration, ShotSpec } from '@barrier-lab/types';
 
@@ -62,6 +62,17 @@ export const runShares = pgTable('run_shares', {
   sharedWith: text('shared_with').references(() => profiles.id, { onDelete: 'cascade' }),
   token:      text('token'),
   createdAt:  timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [uniqueIndex('run_shares_token_idx').on(t.token)]);
+
+/** Comments left through a share link (by a coach without an account). */
+export const runComments = pgTable('run_comments', {
+  id:        uuid('id').primaryKey().defaultRandom(),
+  runId:     uuid('run_id').notNull().references(() => runs.id, { onDelete: 'cascade' }),
+  shareId:   uuid('share_id').references(() => runShares.id, { onDelete: 'set null' }),
+  author:    text('author').notNull(),
+  text:      text('text').notNull(),
+  videoTime: doublePrecision('video_time'), // video s the comment points at, if any
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [index('run_comments_run_idx').on(t.runId)]);
 
 export * from './auth-schema';

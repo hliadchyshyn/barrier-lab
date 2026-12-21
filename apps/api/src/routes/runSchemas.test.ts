@@ -39,6 +39,13 @@ describe('run schemas', () => {
     expect(updateRunSchema.safeParse({ shot: null }).success).toBe(true);
   });
 
+  it('accepts a static-camera cone rectangle and rejects one with three cones', () => {
+    const img = [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }, { x: 7, y: 8 }];
+    const cal = (pts: typeof img) => ({ mode: 'static-homography', fps: 60, homography: { img: pts, lengthM: 10, widthM: 1.22, startM: 20 } });
+    expect(updateRunSchema.safeParse({ calibration: cal(img) }).success).toBe(true);
+    expect(updateRunSchema.safeParse({ calibration: cal(img.slice(0, 3)) }).success).toBe(false);
+  });
+
   it('rejects unknown fields at every level', () => {
     expect(createRunSchema.safeParse({ ...legacyRun, hack: 1 }).success).toBe(false);
     expect(eventSchema.safeParse({ type: 'start', videoTime: 0, extra: true }).success).toBe(false);

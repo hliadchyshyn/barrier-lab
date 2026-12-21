@@ -25,6 +25,19 @@ export interface Calibration {
   startDistanceM?: number;      // camera → start line; a start marked by ear lags by distance / speed of sound
   circle?: { x1: number; y1: number; x2: number; y2: number }; // shot put: two taps on the circle edges, frame px
   shotTrack?: { t: number; x: number; y: number }[];          // shot put: shot centre after release, video time + frame px
+  homography?: TrackRect;       // sprint mode C: fixed camera, four cones on the track plane
+}
+
+/**
+ * A rectangle of four cones on the track, tapped in frame px in this order:
+ * start-near, start-far, end-far, end-near (near = closer to the camera).
+ * lengthM runs along the track, widthM across it; startM = distance of the start-side cones from the start line.
+ */
+export interface TrackRect {
+  img: { x: number; y: number }[];
+  lengthM: number;
+  widthM: number;
+  startM: number;
 }
 
 export type ShotTechnique = 'glide' | 'rotational';

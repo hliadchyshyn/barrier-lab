@@ -1,0 +1,8 @@
+/* PDF report = the results page printed by the browser ("Save as PDF") */
+@media print {
+  .mantine-AppShell-header, nav, [data-print-hide] { display: none !important; }
+  .mantine-AppShell-main { padding: 0 !important; min-height: 0 !important; }
+  [data-print-only] { display: block !important; }
+  .mantine-Paper-root, .mantine-Table-table, .recharts-wrapper { break-inside: avoid; }
+}
+[data-print-only] { display: none; }

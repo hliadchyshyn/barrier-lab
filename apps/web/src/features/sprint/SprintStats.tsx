@@ -5,6 +5,7 @@ import { formatTime } from '../../lib/compute';
 import { analyzeSprint, type SprintAnalysis } from '../../lib/sprint';
 import { fitWarnings, forceVelocityProfile } from '../../lib/sprintModel';
 import { FvChart, SpeedCurveChart } from './SprintCharts';
+import { SprintSteps } from './SprintSteps';
 
 const NUM = { fontVariantNumeric: 'tabular-nums' } as const;
 const kmh = (ms: number) => ms * 3.6;
@@ -104,7 +105,7 @@ function ModelSection({ run, a }: { run: Run; a: SprintAnalysis }) {
 export function SprintStats({ run }: { run: Run }) {
   const { t } = useTranslation();
   const a = analyzeSprint(run);
-  if (a.segments.length === 0) return <Text c="dimmed">{t('sprint.noSegments')}</Text>;
+  if (a.segments.length === 0) return <Stack><Text c="dimmed">{t('sprint.noSegments')}</Text><SprintSteps run={run} /></Stack>;
   const best = a.segments[a.bestIdx!];
 
   return (
@@ -120,6 +121,7 @@ export function SprintStats({ run }: { run: Run }) {
       <SpeedCurveChart analysis={a} />
       <SegmentsTable a={a} />
       <ModelSection run={run} a={a} />
+      <SprintSteps run={run} />
     </Stack>
   );
 }
