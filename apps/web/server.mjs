@@ -43,6 +43,7 @@ const MIME = {
   '.woff2':'font/woff2',
   '.woff': 'font/woff',
   '.webp': 'image/webp',
+  '.wasm': 'application/wasm',
 };
 
 process.on('uncaughtException', (err) => {

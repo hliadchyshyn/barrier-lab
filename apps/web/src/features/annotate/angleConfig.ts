@@ -15,14 +15,16 @@ export interface KneePhaseConfig extends AnglePhaseConfig {
   clearanceTrail: PhaseRange;
 }
 
+// Torso thresholds were tuned on 16:9 landscape video when angles ignored aspect ratio
+// (tan was scaled by 9/16). Values below are the same thresholds expressed as true angles.
 export const TORSO_CONFIG: AnglePhaseConfig = {
   labelKey: 'pose.torsoLean',
   noteKey: 'pose.note.torsoLean',
   phases: {
-    approach:  { min: 5,  max: 15 },
-    clearance: { min: 18, max: 35 },
-    descent:   { min: 5,  max: 20 },
-    running:   { min: 5,  max: 15 },
+    approach:  { min: 9,  max: 25 },
+    clearance: { min: 30, max: 51 },
+    descent:   { min: 9,  max: 33 },
+    running:   { min: 9,  max: 25 },
   },
 };
 
@@ -75,20 +77,20 @@ export function detectHurdlePhase(lm: NormalizedLandmark[], angles: PoseAngles):
   const footElevated = minAnkleY < hipY - 0.1;
 
   // CLEARANCE in flight: most reliable — one foot clearly above hip in frame
-  if (footElevated && torsoLean > 18 && minKnee < 115) return 'clearance';
-  // CLEARANCE without foot signal: require very extreme lean (>30°) + very tucked trail leg
+  if (footElevated && torsoLean > 30 && minKnee < 115) return 'clearance';
+  // CLEARANCE without foot signal: require very extreme lean (>46°) + very tucked trail leg
   // High threshold prevents false-positives during sprint high-knee-drive
-  if (torsoLean > 30 && minKnee < 85 && kneeDiff > 45) return 'clearance';
+  if (torsoLean > 46 && minKnee < 85 && kneeDiff > 45) return 'clearance';
 
   // DESCENT: landing leg very extended (>155°) + large knee asymmetry + torso already upright
-  // Catches: right knee 168°, left knee 99°, torso 10° → landing after hurdle
-  if (maxKnee > 155 && kneeDiff > 40 && torsoLean < 20) return 'descent';
+  // Catches: right knee 168°, left knee 99°, torso ~17° (true angle) → landing after hurdle
+  if (maxKnee > 155 && kneeDiff > 40 && torsoLean < 33) return 'descent';
   // DESCENT with foot still elevated but lean recovered
-  if (footElevated && torsoLean < 18) return 'descent';
+  if (footElevated && torsoLean < 30) return 'descent';
 
   // APPROACH: forward lean toward hurdle, asymmetric stride
-  if (torsoLean > 13 && kneeDiff > 20) return 'approach';
-  if (torsoLean > 18) return 'approach';
+  if (torsoLean > 22 && kneeDiff > 20) return 'approach';
+  if (torsoLean > 30) return 'approach';
 
   return 'running';
 }
