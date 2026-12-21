@@ -23,6 +23,18 @@ export interface Calibration {
   heightM?: number;
   windMs?: number;              // + = tailwind
   startDistanceM?: number;      // camera → start line; a start marked by ear lags by distance / speed of sound
+  circle?: { x1: number; y1: number; x2: number; y2: number }; // shot put: two taps on the circle edges, frame px
+  shotTrack?: { t: number; x: number; y: number }[];          // shot put: shot centre after release, video time + frame px
+}
+
+export type ShotTechnique = 'glide' | 'rotational';
+
+/** Shot put attempt settings. Leg names are for a right-hander; hand 'L' mirrors them. */
+export interface ShotSpec {
+  technique: ShotTechnique;
+  hand: 'R' | 'L';
+  massKg: number;
+  resultM?: number;
 }
 
 export type EventType =
@@ -30,11 +42,11 @@ export type EventType =
   | 'mark'
   | 'touchdown' | 'toeoff'
   | 'reaction' | 'first-move'
-  | 'sp-start' | 'sp-power-position' | 'sp-front-foot-down' | 'sp-release';
+  | 'sp-start' | 'sp-foot-off' | 'sp-power-position' | 'sp-front-foot-down' | 'sp-release';
 
 export const EVENT_TYPES: readonly EventType[] = [
   'start', 'finish', 'hurdle', 'takeoff', 'mark', 'touchdown', 'toeoff', 'reaction', 'first-move',
-  'sp-start', 'sp-power-position', 'sp-front-foot-down', 'sp-release',
+  'sp-start', 'sp-foot-off', 'sp-power-position', 'sp-front-foot-down', 'sp-release',
 ];
 
 export interface AnalysisEvent {
@@ -111,6 +123,7 @@ export interface Run {
   hurdleCount: number;
   course?: CourseSpec;
   calibration?: Calibration;
+  shot?: ShotSpec;     // shotput only
   events: AnalysisEvent[];
   notes: string;
   createdAt: number;   // Unix timestamp ms

@@ -23,6 +23,15 @@ export const calibrationSchema = z.strictObject({
   heightM:      z.number().positive().max(3).optional(),
   windMs:       z.number().min(-20).max(20).optional(),
   startDistanceM: z.number().min(0).max(1000).optional(),
+  circle:       z.strictObject({ x1: z.number(), y1: z.number(), x2: z.number(), y2: z.number() }).optional(),
+  shotTrack:    z.array(z.strictObject({ t: z.number().min(0), x: z.number(), y: z.number() })).max(100).optional(),
+});
+
+export const shotSchema = z.strictObject({
+  technique: z.enum(['glide', 'rotational']),
+  hand:      z.enum(['R', 'L']),
+  massKg:    z.number().positive().max(10),
+  resultM:   z.number().positive().max(30).optional(),
 });
 
 export const eventSchema = z.strictObject({
@@ -48,6 +57,7 @@ export const createRunSchema = z.strictObject({
   hurdleCount: z.number().int().min(0).max(15),
   course:      courseSchema.optional(),
   calibration: calibrationSchema.optional(),
+  shot:        shotSchema.optional(),
   metrics:     metricsSchema.optional(),
   events:      eventsSchema.default([]),
   notes:       z.string().default(''),
@@ -65,6 +75,7 @@ export const updateRunSchema = z.strictObject({
   hurdleCount: z.number().int().min(0).max(15).optional(),
   course:      courseSchema.nullable().optional(),
   calibration: calibrationSchema.nullable().optional(),
+  shot:        shotSchema.nullable().optional(),
   metrics:     metricsSchema.nullable().optional(),
 });
 

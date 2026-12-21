@@ -1,4 +1,5 @@
 import type { AnalysisEvent, Run } from '../types';
+import { footOffLeg, shotLegs } from './shotput';
 
 /** One markable event of a session: start, hurdle n, sprint mark i, finish… */
 export interface Slot {
@@ -22,7 +23,19 @@ function slot(event: Slot['event'], optional = false): Slot {
 }
 
 /** `takeoffs`: also mark the takeoff before each hurdle (for clearance and ground times). */
-export function slotsFor(run: Pick<Run, 'kind' | 'hurdleCount' | 'course'>, { takeoffs = false } = {}): Slot[] {
+export function slotsFor(run: Pick<Run, 'kind' | 'hurdleCount' | 'course' | 'shot'>, { takeoffs = false } = {}): Slot[] {
+  if (run.kind === 'shotput') {
+    // the foot names the leg for this thrower (mirrored for a left-hander), so labels need no settings
+    const spec = run.shot ?? { technique: 'glide', hand: 'R' };
+    const legs = shotLegs(spec.hand);
+    return [
+      slot({ type: 'sp-start' }),
+      slot({ type: 'sp-foot-off', foot: footOffLeg(spec) }),
+      slot({ type: 'sp-power-position', foot: legs.rear }),
+      slot({ type: 'sp-front-foot-down', foot: legs.front }),
+      slot({ type: 'sp-release' }),
+    ];
+  }
   if (run.kind === 'sprint') {
     const marks = (run.course?.marks ?? []).map((_, i) => slot({ type: 'mark', markIndex: i }));
     return run.course?.startType === 'flying'

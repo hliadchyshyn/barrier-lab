@@ -11,6 +11,7 @@ export function toRun(row: Record<string, unknown>): Run {
     hurdleCount: row.hurdleCount as number,
     course:      (row.course ?? undefined) as Run['course'],
     calibration: (row.calibration ?? undefined) as Run['calibration'],
+    shot:        (row.shot ?? undefined) as Run['shot'],
     events:      (row.events ?? []) as Run['events'],
     notes:       (row.notes ?? '') as string,
     createdAt:   typeof row.createdAt === 'string'

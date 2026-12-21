@@ -27,6 +27,18 @@ describe('run schemas', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it('accepts a shot put attempt with circle scale and shot taps', () => {
+    const parsed = createRunSchema.safeParse({
+      ...legacyRun, kind: 'shotput', hurdleCount: 0, discipline: 'custom',
+      shot: { technique: 'rotational', hand: 'L', massKg: 7.26, resultM: 18.4 },
+      calibration: { mode: 'none', fps: 120, circle: { x1: 1, y1: 2, x2: 3, y2: 4 }, shotTrack: [{ t: 2.5, x: 10, y: 20 }] },
+      events: [{ type: 'sp-start', videoTime: 1 }, { type: 'sp-foot-off', videoTime: 1.5 }, { type: 'sp-release', videoTime: 2.4 }],
+    });
+    expect(parsed.success).toBe(true);
+    expect(updateRunSchema.safeParse({ shot: { technique: 'spin', hand: 'R', massKg: 7.26 } }).success).toBe(false);
+    expect(updateRunSchema.safeParse({ shot: null }).success).toBe(true);
+  });
+
   it('rejects unknown fields at every level', () => {
     expect(createRunSchema.safeParse({ ...legacyRun, hack: 1 }).success).toBe(false);
     expect(eventSchema.safeParse({ type: 'start', videoTime: 0, extra: true }).success).toBe(false);

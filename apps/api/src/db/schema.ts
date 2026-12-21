@@ -2,7 +2,7 @@ import {
   pgTable, pgEnum, uuid, text, boolean,
   date, jsonb, timestamp, integer,
 } from 'drizzle-orm/pg-core';
-import type { AnalysisEvent, CourseSpec, Calibration } from '@barrier-lab/types';
+import type { AnalysisEvent, CourseSpec, Calibration, ShotSpec } from '@barrier-lab/types';
 
 export interface UserCoursePreset { id: string; name: string; course: CourseSpec }
 
@@ -40,6 +40,7 @@ export const runs = pgTable('runs', {
   events:        jsonb('events').notNull().$type<AnalysisEvent[]>().default([]),
   course:        jsonb('course').$type<CourseSpec>(),
   calibration:   jsonb('calibration').$type<Calibration>(),
+  shot:          jsonb('shot').$type<ShotSpec>(),
   metrics:       jsonb('metrics').$type<Record<string, number | null>>(), // summary cache for trends
   notes:         text('notes').notNull().default(''),
   videoKey:      text('video_key'),

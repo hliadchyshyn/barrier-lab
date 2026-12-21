@@ -14,8 +14,15 @@ interface Props {
 export function RunCard({ run, onDelete }: Props) {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const total = run.kind === 'sprint' ? analyzeSprint(run).totalTime : computeStats(run).totalTime;
-  const totalLabel = total ? formatTime(total) : '—';
+  const total = run.kind === 'sprint' ? analyzeSprint(run).totalTime : run.kind === 'shotput' ? null : computeStats(run).totalTime;
+  const totalLabel = run.kind === 'shotput'
+    ? (run.shot?.resultM ? `${run.shot.resultM.toFixed(2)} ${t('unit.m')}` : '—')
+    : total ? formatTime(total) : '—';
+  const badge = run.kind === 'shotput'
+    ? `${t('kind.shotput')}${run.shot ? ` · ${run.shot.massKg} ${t('unit.kg')}` : ''}`
+    : run.kind === 'sprint' && run.course ? `${t('kind.sprint')} · ${run.course.distance} ${t('unit.m')}`
+    : run.discipline === 'custom' && run.course ? `${run.course.distance} ${t('unit.m')} · ${run.course.hurdleCount}H`
+    : t(`discipline.${run.discipline}`, { defaultValue: run.discipline });
 
   return (
     <Card shadow="sm" radius="md" withBorder>
@@ -39,7 +46,7 @@ export function RunCard({ run, onDelete }: Props) {
         </Menu>
       </Group>
       <Group gap="xs">
-        <Badge variant="light" tt="none">{run.kind === 'sprint' && run.course ? `${t('kind.sprint')} · ${run.course.distance} ${t('unit.m')}` : run.discipline === 'custom' && run.course ? `${run.course.distance} ${t('unit.m')} · ${run.course.hurdleCount}H` : t(`discipline.${run.discipline}`, { defaultValue: run.discipline })}</Badge>
+        <Badge variant="light" tt="none">{badge}</Badge>
         <Text size="sm" c="dimmed">{run.date}</Text>
         <Text size="sm" fw={500} ml="auto">{totalLabel}</Text>
       </Group>

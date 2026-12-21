@@ -11,6 +11,10 @@ export function slotShortLabel(s: Slot['event'], t: TFunction, marks?: number[])
   if (s.type === 'first-move') return t('event.firstMove');
   if (s.type === 'mark') return `${marks?.[s.markIndex ?? -1] ?? '?'} ${t('unit.m')}`;
   if (s.type === 'takeoff') return t('event.takeoffShort', { n: s.hurdleIndex });
+  if (s.type.startsWith('sp-')) {
+    const foot = 'foot' in s && s.foot ? t(`event.foot${s.foot}`) : '';
+    return t(`event.${s.type}`, { foot });
+  }
   if (s.type === 'touchdown' || s.type === 'toeoff') {
     const foot = 'foot' in s && s.foot ? t(`event.foot${s.foot}`) : '';
     return t(`event.${s.type}Short`, { foot });
@@ -25,6 +29,7 @@ export function slotActionLabel(s: Slot['event'], t: TFunction, sprint: boolean,
   if (s.type === 'hurdle') return t('annotate.markHurdle', { n: s.hurdleIndex });
   if (s.type === 'takeoff') return t('annotate.markTakeoff', { n: s.hurdleIndex });
   if (s.type === 'mark') return t('sprint.markAt', { m: marks?.[s.markIndex ?? -1] });
+  if (s.type.startsWith('sp-')) return t('shot.markEvent', { label: slotShortLabel(s, t) });
   return slotShortLabel(s, t, marks);
 }
 
