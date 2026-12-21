@@ -7,5 +7,6 @@ export default defineConfig({
   outDir: 'dist',
   clean: true,
   sourcemap: false,
-  noExternal: [],
+  // workspace package ships raw .ts, so it must be bundled, not imported at runtime
+  noExternal: ['@barrier-lab/types'],
 });
