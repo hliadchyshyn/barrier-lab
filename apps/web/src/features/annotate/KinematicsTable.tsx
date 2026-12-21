@@ -26,7 +26,8 @@ export function KinematicsTable({ kinematics }: { kinematics: Kinematics | null 
       <SimpleGrid cols={5} spacing={4}>
         {SEGMENTS.map(s => cell(t(`pose.s.${s}`), kinematics.segments[s]))}
       </SimpleGrid>
-      <Text size="xs" c="dimmed" mt={4}>{t('pose.segmentsHint')}</Text>
+      <Text size="xs" c="dimmed" mt={4}>{t('pose.jointsHint')}</Text>
+      <Text size="xs" c="dimmed">{t('pose.segmentsHint')}</Text>
     </Paper>
   );
 }

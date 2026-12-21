@@ -598,5 +598,7 @@
   "advice.elite.note.h5": "Measured at hurdle 5, at top speed. In the 60 m and over the first hurdles the speed is lower, so the clearance time can differ a little.",
   "advice.elite.note.national": "The authors note this level is well below international: a guide for amateurs and sub-elite athletes, not a technique standard.",
   "advice.elite.fpsHint": "Elite clearance times vary by only ±20 ms, so below 60 real fps (1 frame = 33 ms) the value is not compared.",
-  "advice.elite.scaleLabel": "Athlete's value: {{sd}} SD from the mean"
+  "advice.elite.scaleLabel": "Athlete's value: {{sd}} SD from the mean",
+
+  "pose.jointsHint": "Joints: inner angle, 180° = straight limb. Hip goes past 180° when the thigh is behind the trunk line. Shoulder: + arm ahead of the trunk line, − behind."
 }
