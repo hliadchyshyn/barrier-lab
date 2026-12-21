@@ -11,11 +11,12 @@ interface Props {
 export function SplitTable({ splits, bestHurdleIndex, worstHurdleIndex }: Props) {
   const { t } = useTranslation();
   return (
-    <Table striped highlightOnHover>
+    <Table striped highlightOnHover style={{ fontVariantNumeric: 'tabular-nums' }}>
       <Table.Thead>
         <Table.Tr>
           <Table.Th>{t('stats.segment')}</Table.Th>
           <Table.Th>{t('stats.time')}</Table.Th>
+          <Table.Th>{t('stats.speed')}</Table.Th>
           <Table.Th></Table.Th>
         </Table.Tr>
       </Table.Thead>
@@ -28,6 +29,7 @@ export function SplitTable({ splits, bestHurdleIndex, worstHurdleIndex }: Props)
             <Table.Tr key={s.label}>
               <Table.Td>{s.label}</Table.Td>
               <Table.Td>{s.duration.toFixed(3)}</Table.Td>
+              <Table.Td>{s.speed !== undefined ? s.speed.toFixed(2) : '—'}</Table.Td>
               <Table.Td>
                 {s.isPB  && <Badge color="yellow" size="xs" mr={4}>{t('stats.badge.pb')}</Badge>}
                 {isBest  && <Badge color="green"  size="xs" mr={4}>{t('stats.badge.best')}</Badge>}

@@ -15,6 +15,13 @@
       "when": 1748908800000,
       "tag": "0001_admin_role",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797846524070,
+      "tag": "0002_analysis_sessions",
+      "breakpoints": true
     }
   ]
 }

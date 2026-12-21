@@ -19,3 +19,17 @@ describe('SplitTable', () => {
     expect(screen.getByText('2.750')).toBeInTheDocument();
   });
 });
+
+describe('SplitTable speeds', () => {
+  it('shows m/s when known and a dash otherwise', () => {
+    render(
+      <MantineProvider>
+        <SplitTable
+          splits={[...splits.slice(0, 1), { ...splits[1], distance: 9.14, speed: 9.14 / 1.35 }]}
+          bestHurdleIndex={null} worstHurdleIndex={null} />
+      </MantineProvider>
+    );
+    expect(screen.getByText('6.77')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+});

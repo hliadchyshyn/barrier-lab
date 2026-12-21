@@ -24,7 +24,7 @@ export function TrendsPage() {
         label={t('trends.discipline')}
         value={discipline}
         onChange={v => setDiscipline(v as Discipline)}
-        data={Object.entries(DISCIPLINE_PRESETS).map(([k, v]) => ({ value: k, label: v.label }))}
+        data={Object.keys(DISCIPLINE_PRESETS).map(k => ({ value: k, label: t(`discipline.${k}`) }))}
         style={{ maxWidth: 280 }}
       />
       {filtered.length < 2 && (

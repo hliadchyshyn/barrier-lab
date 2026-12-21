@@ -2,7 +2,9 @@ import {
   pgTable, pgEnum, uuid, text, boolean,
   date, jsonb, timestamp, integer,
 } from 'drizzle-orm/pg-core';
-import type { HurdleEvent } from '@barrier-lab/types';
+import type { AnalysisEvent, CourseSpec, Calibration } from '@barrier-lab/types';
+
+export interface UserCoursePreset { id: string; name: string; course: CourseSpec }
 
 export const roleEnum = pgEnum('role', ['athlete', 'coach', 'admin']);
 export const membershipStatusEnum = pgEnum('membership_status', ['pending', 'active', 'revoked']);
@@ -12,6 +14,7 @@ export const profiles = pgTable('profiles', {
   id:          text('id').primaryKey(),
   displayName: text('display_name').notNull(),
   role:        roleEnum('role').default('athlete').notNull(),
+  coursePresets: jsonb('course_presets').notNull().$type<UserCoursePreset[]>().default([]),
   createdAt:   timestamp('created_at').defaultNow().notNull(),
 });
 
@@ -30,10 +33,14 @@ export const runs = pgTable('runs', {
   userId:        text('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
   seasonId:      uuid('season_id').references(() => seasons.id, { onDelete: 'set null' }),
   name:          text('name').notNull(),
+  kind:          text('kind').notNull().default('hurdles'),
   discipline:    text('discipline').notNull(),
   date:          date('date').notNull(),
   hurdleCount:   integer('hurdle_count').notNull(),
-  events:        jsonb('events').notNull().$type<HurdleEvent[]>().default([]),
+  events:        jsonb('events').notNull().$type<AnalysisEvent[]>().default([]),
+  course:        jsonb('course').$type<CourseSpec>(),
+  calibration:   jsonb('calibration').$type<Calibration>(),
+  metrics:       jsonb('metrics').$type<Record<string, number | null>>(), // summary cache for trends
   notes:         text('notes').notNull().default(''),
   videoKey:      text('video_key'),
   videoUploaded: boolean('video_uploaded').notNull().default(false),

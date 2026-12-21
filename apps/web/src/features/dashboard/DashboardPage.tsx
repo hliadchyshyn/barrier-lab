@@ -4,9 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
 import { RunCard } from './RunCard';
-import { DisciplineSelect } from '../../components/DisciplineSelect';
-import { DISCIPLINE_PRESETS } from '../../types';
-import type { Discipline, Run } from '../../types';
+import { CourseSetup, useCourseSetup } from '../course/CourseSetup';
+import type { Run } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
 import { saveVideo, uploadVideoToR2 } from '../../lib/videoStorage';
 
@@ -16,18 +15,20 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState('');
-  const [discipline, setDiscipline] = useState<Discipline>('110m-hurdles');
+  const courseSetup = useCourseSetup();
+  const { choice } = courseSetup;
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
   useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
 
   const handleCreate = async () => {
-    if (!videoFile || !name.trim()) return;
+    if (!videoFile || !name.trim() || !choice) return;
     const id = uuidv4();
-    const preset = DISCIPLINE_PRESETS[discipline];
+    const { discipline, course } = choice;
     const run: Run = {
       id, name: name.trim(), date: new Date().toISOString().slice(0, 10),
-      discipline, hurdleCount: preset.hurdleCount,
+      kind: course.hurdleCount > 0 ? 'hurdles' : 'sprint',
+      discipline, course, hurdleCount: course.hurdleCount,
       events: [], notes: '', createdAt: Date.now(),
     };
     await addRun(run);
@@ -66,7 +67,7 @@ export function DashboardPage() {
             value={name}
             onChange={e => setName(e.target.value)}
           />
-          <DisciplineSelect value={discipline} onChange={setDiscipline} />
+          <CourseSetup setup={courseSetup} />
           <FileButton onChange={setVideoFile} accept="video/*">
             {props => (
               <Button variant="outline" {...props}>
@@ -74,7 +75,7 @@ export function DashboardPage() {
               </Button>
             )}
           </FileButton>
-          <Button disabled={!videoFile || !name.trim()} onClick={handleCreate}>
+          <Button disabled={!videoFile || !name.trim() || !choice} onClick={handleCreate}>
             {t('dashboard.create')}
           </Button>
         </Stack>

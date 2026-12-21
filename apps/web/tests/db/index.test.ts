@@ -38,3 +38,24 @@ describe('db.runs', () => {
     expect(all).toHaveLength(2);
   });
 });
+
+describe('version 3 migration', () => {
+  it('upgrades a v2 record to kind = hurdles and keeps its data', async () => {
+    const { default: Dexie } = await import('dexie');
+    const { BarrierLabDB } = await import('../../src/db/schema');
+    const name = 'migration-test-db';
+    const legacy = new Dexie(name);
+    legacy.version(2).stores({ runs: 'id, date, createdAt' });
+    await legacy.table('runs').put({ ...sampleRun, id: 'legacy-1' });
+    legacy.close();
+
+    const upgraded = new BarrierLabDB(name);
+    const run = await upgraded.runs.get('legacy-1');
+    expect(run?.kind).toBe('hurdles');
+    expect(run?.hurdleCount).toBe(10);
+    await upgraded.poseCache.put({ runId: 'legacy-1', modelVersion: 'lite', frames: [], createdAt: 0 });
+    expect(await upgraded.poseCache.get(['legacy-1', 'lite'])).toBeDefined();
+    upgraded.close();
+    await Dexie.delete(name);
+  });
+});
