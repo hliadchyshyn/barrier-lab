@@ -1,10 +1,10 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-
-const STEP = 1 / 30;
+import { DEFAULT_FPS, stepFrameTime } from '../../lib/frameTiming';
 
 export function useVideoPlayer(
   _videoSrc: string | null,
   externalRef?: React.RefObject<HTMLVideoElement | null>,
+  fps: number = DEFAULT_FPS,
 ) {
   const internalRef = useRef<HTMLVideoElement>(null);
   const videoRef = (externalRef ?? internalRef) as React.RefObject<HTMLVideoElement>;
@@ -44,8 +44,8 @@ export function useVideoPlayer(
     v.currentTime = Math.max(0, Math.min(time, v.duration || 0));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stepBack    = useCallback(() => seekTo((videoRef.current?.currentTime ?? 0) - STEP), [seekTo]);
-  const stepForward = useCallback(() => seekTo((videoRef.current?.currentTime ?? 0) + STEP), [seekTo]);
+  const stepBack    = useCallback(() => seekTo(stepFrameTime(videoRef.current?.currentTime ?? 0, fps, -1)), [seekTo, fps]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stepForward = useCallback(() => seekTo(stepFrameTime(videoRef.current?.currentTime ?? 0, fps, 1)), [seekTo, fps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeRate = useCallback((rate: number) => {
     if (videoRef.current) videoRef.current.playbackRate = rate;

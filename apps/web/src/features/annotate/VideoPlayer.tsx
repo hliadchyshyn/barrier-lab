@@ -10,11 +10,12 @@ interface Props {
   onDurationChange?: (d: number) => void;
   seekToTime?: number | null;
   videoElRef?: React.RefObject<HTMLVideoElement | null>;
+  fps?: number;
 }
 
-export function VideoPlayer({ src, onTimeChange, onDurationChange, seekToTime, videoElRef }: Props) {
+export function VideoPlayer({ src, onTimeChange, onDurationChange, seekToTime, videoElRef, fps }: Props) {
   const { videoRef, currentTime, duration, playing, playbackRate,
-          togglePlay, seekTo, stepBack, stepForward, changeRate } = useVideoPlayer(src, videoElRef);
+          togglePlay, seekTo, stepBack, stepForward, changeRate } = useVideoPlayer(src, videoElRef, fps);
 
   useEffect(() => {
     if (seekToTime != null) seekTo(seekToTime);
@@ -29,6 +30,7 @@ export function VideoPlayer({ src, onTimeChange, onDurationChange, seekToTime, v
       <video
         ref={videoRef}
         src={src ?? undefined}
+        playsInline
         style={{ width: '100%', maxHeight: '50vh', background: '#000', borderRadius: 8 }}
         onTimeUpdate={() => onTimeChange?.(videoRef.current?.currentTime ?? 0)}
       />

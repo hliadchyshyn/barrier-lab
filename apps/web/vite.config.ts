@@ -33,6 +33,8 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
+        // shortcut: pose WASM (11 MB) is not precached; offline model+WASM caching comes with the pose pipeline stage
+        globIgnores: ['**/*.wasm'],
       },
     }),
   ],

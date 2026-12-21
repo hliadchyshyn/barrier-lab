@@ -11,6 +11,7 @@ interface Props {
   suggestedTimes: number[];
   hurdleCount: number;
   currentTime: number;
+  fps: number;
   onAccept: (events: HurdleEvent[]) => void;
   onSeek: (time: number) => void;
   onDismiss: () => void;
@@ -19,7 +20,7 @@ interface Props {
 type Status = 'pending' | 'accepted' | 'skipped';
 
 export function HurdleSuggestions({
-  suggestedTimes, hurdleCount, currentTime, onAccept, onSeek, onDismiss,
+  suggestedTimes, hurdleCount, currentTime, fps, onAccept, onSeek, onDismiss,
 }: Props) {
   const { t } = useTranslation();
   const [times, setTimes]     = useState<number[]>(suggestedTimes);
@@ -139,7 +140,7 @@ export function HurdleSuggestions({
                 value={time}
                 onChange={v => typeof v === 'number' && setTime(i, v)}
                 decimalScale={3}
-                step={1 / 30}
+                step={1 / fps}
                 min={0}
                 size="xs"
                 style={{ width: 90 }}

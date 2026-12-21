@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Badge, ActionIcon, Tooltip } from '@mantine/core';
+import { Button, Group, Stack, Badge, ActionIcon, Tooltip, NumberInput } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { HurdleEvent, Run } from '../../types';
@@ -12,10 +12,14 @@ interface Props {
   onStepBack: () => void;
   onStepForward: () => void;
   selectedEventIdx: number | null;
+  fps: number;
+  fpsDetected: boolean;
+  onFpsChange: (fps: number) => void;
 }
 
 export function AnnotationControls({
   run, events, currentTime, onMark, onUndo, onStepBack, onStepForward, selectedEventIdx,
+  fps, fpsDetected, onFpsChange,
 }: Props) {
   const { t } = useTranslation();
   const hasStart  = events.some(e => e.type === 'start');
@@ -76,6 +80,19 @@ export function AnnotationControls({
           <ActionIcon variant="default" size="sm" onClick={onStepForward}>
             <IconChevronRight size={14} />
           </ActionIcon>
+        </Tooltip>
+        <Tooltip label={t(fpsDetected ? 'annotate.fpsDetected' : 'annotate.fpsManual')} withArrow>
+          <NumberInput
+            size="xs"
+            w={88}
+            min={1}
+            max={1000}
+            allowDecimal={false}
+            value={fps}
+            onChange={v => typeof v === 'number' && v >= 1 && onFpsChange(v)}
+            rightSection={<span style={{ fontSize: 10 }}>{t('annotate.fpsUnit')}</span>}
+            aria-label={t('annotate.fpsUnit')}
+          />
         </Tooltip>
 
         {['start', ...Array.from({ length: run.hurdleCount }, (_, i) => `h${i + 1}`), 'finish']

@@ -17,9 +17,9 @@ import { PhaseTimeline } from './PhaseTimeline';
 import { HurdleSuggestions } from './HurdleSuggestions';
 import { usePose, frameAtTime } from './usePose';
 import { detectHurdlesFromFrames } from './hurdleDetection';
+import { useVideoFps } from './useVideoFps';
+import { stepFrameTime } from '../../lib/frameTiming';
 import type { HurdleEvent } from '../../types';
-
-const FRAME_STEP = 1 / 30;
 
 export function AnnotatePage() {
   const { t } = useTranslation();
@@ -41,6 +41,7 @@ export function AnnotatePage() {
   const [suggestions, setSuggestions]     = useState<number[] | null>(null);
 
   const videoElRef = useRef<HTMLVideoElement>(null);
+  const { fps, setFps, detected: fpsDetected } = useVideoFps(videoElRef, videoSrc);
   const {
     detectOnFrame, analyzeVideo, cancelAnalysis, clearPose, selectPose, selectVideoAthlete,
     loading: poseLoading,
@@ -116,14 +117,14 @@ export function AnnotatePage() {
   const handleStepBack = useCallback(() => {
     const v = videoElRef.current;
     if (!v) return;
-    v.currentTime = Math.max(0, v.currentTime - FRAME_STEP);
-  }, []);
+    v.currentTime = stepFrameTime(v.currentTime, fps, -1);
+  }, [fps]);
 
   const handleStepForward = useCallback(() => {
     const v = videoElRef.current;
     if (!v) return;
-    v.currentTime = Math.min(v.duration || 0, v.currentTime + FRAME_STEP);
-  }, []);
+    v.currentTime = Math.min(v.duration || 0, stepFrameTime(v.currentTime, fps, 1));
+  }, [fps]);
 
   const handleAnalyzePose = useCallback(() => {
     const video = videoElRef.current;
@@ -189,6 +190,7 @@ export function AnnotatePage() {
           onDurationChange={setDuration}
           seekToTime={seekTarget}
           videoElRef={videoElRef}
+          fps={fps}
         />
         {poseOpen && (
           <PoseCanvas allLandmarks={allLandmarks} selectedPoseIdx={selectedPoseIdx} videoRef={videoElRef} />
@@ -224,6 +226,9 @@ export function AnnotatePage() {
         onStepBack={handleStepBack}
         onStepForward={handleStepForward}
         selectedEventIdx={selectedEventIdx}
+        fps={fps}
+        fpsDetected={fpsDetected}
+        onFpsChange={setFps}
       />
 
       {/* Hurdle suggestions panel */}
@@ -232,6 +237,7 @@ export function AnnotatePage() {
           suggestedTimes={suggestions}
           hurdleCount={run.hurdleCount}
           currentTime={currentTime}
+          fps={fps}
           onAccept={handleAcceptSuggestions}
           onSeek={setSeekTarget}
           onDismiss={() => setSuggestions(null)}

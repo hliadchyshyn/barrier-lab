@@ -1,15 +1,10 @@
 import { useRef, useState, useCallback } from 'react';
+import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
+import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import { detectHurdlePhase, type HurdlePhase } from './angleConfig';
+import { computeAngles, type PoseAngles, type FrameSize } from '../../lib/poseMath';
 
-export type { HurdlePhase };
-
-export interface PoseAngles {
-  torsoLean: number;
-  rightKneeAngle: number;
-  leftKneeAngle: number;
-  rightElbowAngle: number;
-  leftElbowAngle: number;
-}
+export type { HurdlePhase, PoseAngles };
 
 export interface NormalizedLandmark {
   x: number;
@@ -29,35 +24,6 @@ export interface FrameAnalysis {
 interface RawVideoFrame {
   time: number;
   athletes: NormalizedLandmark[][];
-}
-
-function angle3(a: NormalizedLandmark, b: NormalizedLandmark, c: NormalizedLandmark): number {
-  const v1 = { x: a.x - b.x, y: a.y - b.y };
-  const v2 = { x: c.x - b.x, y: c.y - b.y };
-  const dot = v1.x * v2.x + v1.y * v2.y;
-  const mag = Math.sqrt((v1.x ** 2 + v1.y ** 2) * (v2.x ** 2 + v2.y ** 2));
-  if (mag === 0) return 0;
-  return Math.acos(Math.max(-1, Math.min(1, dot / mag))) * (180 / Math.PI);
-}
-
-function torsoLean(lm: NormalizedLandmark[]): number {
-  const hipX = (lm[23].x + lm[24].x) / 2;
-  const hipY = (lm[23].y + lm[24].y) / 2;
-  const shX  = (lm[11].x + lm[12].x) / 2;
-  const shY  = (lm[11].y + lm[12].y) / 2;
-  const dx = shX - hipX;
-  const dy = hipY - shY;
-  return Math.atan2(Math.abs(dx), dy) * (180 / Math.PI);
-}
-
-function computeAngles(pts: NormalizedLandmark[]): PoseAngles {
-  return {
-    torsoLean: torsoLean(pts),
-    rightKneeAngle: angle3(pts[24], pts[26], pts[28]),
-    leftKneeAngle:  angle3(pts[23], pts[25], pts[27]),
-    rightElbowAngle: angle3(pts[12], pts[14], pts[16]),
-    leftElbowAngle:  angle3(pts[11], pts[13], pts[15]),
-  };
 }
 
 function seekTo(video: HTMLVideoElement, time: number): Promise<void> {
@@ -120,9 +86,14 @@ function findClosestAthlete(
   return best;
 }
 
+function frameSize(video: HTMLVideoElement): FrameSize {
+  return { width: video.videoWidth || 1, height: video.videoHeight || 1 };
+}
+
 function deriveFramesForAthlete(
   rawData: RawVideoFrame[],
   startAthleteIdx: number,
+  size: FrameSize,
 ): FrameAnalysis[] {
   let lastCentroid: { x: number; y: number } | null = null;
   const rawFrames: FrameAnalysis[] = [];
@@ -134,7 +105,7 @@ function deriveFramesForAthlete(
       : findClosestAthlete(athletes, lastCentroid);
     const pts = athletes[idx];
     lastCentroid = computeCentroid(pts);
-    const computed = computeAngles(pts);
+    const computed = computeAngles(pts, size);
     const rawPhase = detectHurdlePhase(pts, computed);
     rawFrames.push({ time, angles: computed, phase: rawPhase, rawPhase, landmarks: pts });
   }
@@ -150,6 +121,7 @@ export function usePose() {
   const allLandmarksRef = useRef<NormalizedLandmark[][] | null>(null);
   const cancelAnalysisRef = useRef(false);
   const rawVideoDataRef = useRef<RawVideoFrame[]>([]);
+  const frameSizeRef = useRef<FrameSize>({ width: 1, height: 1 });
 
   const [loading, setLoading] = useState(false);
   const [allLandmarks, setAllLandmarks] = useState<NormalizedLandmark[][] | null>(null);
@@ -170,11 +142,9 @@ export function usePose() {
     setLoading(true);
     setError(null);
     try {
-      const { PoseLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
-      const vision = await FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm',
-      );
-      landmarkerRef.current = await PoseLandmarker.createFromOptions(vision, {
+      const { PoseLandmarker } = await import('@mediapipe/tasks-vision');
+      // WASM is bundled from the installed package, so its version always matches the JS API
+      landmarkerRef.current = await PoseLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
         baseOptions: {
           modelAssetPath:
             'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
@@ -210,10 +180,11 @@ export function usePose() {
         return;
       }
       allLandmarksRef.current = allPts;
+      frameSizeRef.current = frameSize(video);
       setError(null);
       setAllLandmarks(allPts);
       setSelectedPoseIdx(0);
-      const computed = computeAngles(allPts[0]);
+      const computed = computeAngles(allPts[0], frameSizeRef.current);
       setAngles(computed);
       setPhase(detectHurdlePhase(allPts[0], computed));
     } catch (e) {
@@ -276,10 +247,11 @@ export function usePose() {
     }
 
     rawVideoDataRef.current = rawData;
+    frameSizeRef.current = frameSize(video);
     const maxAthletes = rawData.reduce((max, f) => Math.max(max, f.athletes.length), 0);
     setVideoAthletesCount(maxAthletes);
 
-    const smoothed = deriveFramesForAthlete(rawData, 0);
+    const smoothed = deriveFramesForAthlete(rawData, 0, frameSizeRef.current);
     setVideoFrames(smoothed);
   }, [ensureLoaded]);
 
@@ -287,7 +259,7 @@ export function usePose() {
   const selectVideoAthlete = useCallback((athleteIdx: number) => {
     const rawData = rawVideoDataRef.current;
     if (rawData.length === 0) return;
-    const smoothed = deriveFramesForAthlete(rawData, athleteIdx);
+    const smoothed = deriveFramesForAthlete(rawData, athleteIdx, frameSizeRef.current);
     setVideoFrames(smoothed);
   }, []);
 
@@ -299,7 +271,7 @@ export function usePose() {
     const pts = allLandmarksRef.current?.[idx];
     setSelectedPoseIdx(idx);
     if (pts) {
-      const computed = computeAngles(pts);
+      const computed = computeAngles(pts, frameSizeRef.current);
       setAngles(computed);
       setPhase(detectHurdlePhase(pts, computed));
     } else {
