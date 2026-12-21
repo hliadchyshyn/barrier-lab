@@ -1,0 +1,72 @@
+import { z } from 'zod';
+import { EVENT_TYPES, type EventType } from '@barrier-lab/types';
+
+// Every object is strict: unknown fields are rejected, not silently stored in jsonb.
+export const courseSchema = z.strictObject({
+  distance:     z.number().positive().max(1000),
+  hurdleCount:  z.number().int().min(0).max(15),
+  firstHurdle:  z.number().positive().optional(),
+  spacing:      z.union([z.number().positive(), z.array(z.number().positive()).max(14)]).optional(),
+  hurdleHeight: z.number().positive().max(2).optional(),
+  marks:        z.array(z.number().min(0).max(1000)).max(200),
+});
+
+export const calibrationSchema = z.strictObject({
+  mode:         z.enum(['none', 'marks', 'static-homography', 'pan-tracking']),
+  points:       z.array(z.strictObject({
+    t: z.number().min(0), markIndex: z.number().int().min(0), x: z.number(), y: z.number(),
+  })).max(1000).optional(),
+  fps:          z.number().positive().max(2000),
+  slowMoFactor: z.number().positive().max(100).optional(),
+  bodyMassKg:   z.number().positive().max(300).optional(),
+  heightM:      z.number().positive().max(3).optional(),
+});
+
+export const eventSchema = z.strictObject({
+  type:        z.enum(EVENT_TYPES as [EventType, ...EventType[]]),
+  hurdleIndex: z.number().int().min(1).optional(),
+  markIndex:   z.number().int().min(0).optional(),
+  foot:        z.enum(['L', 'R']).optional(),
+  source:      z.enum(['manual', 'auto']).optional(),
+  confidence:  z.number().min(0).max(1).optional(),
+  videoTime:   z.number().min(0),
+});
+
+const kindSchema    = z.enum(['hurdles', 'sprint', 'shotput']);
+const metricsSchema = z.record(z.string().max(64), z.number().nullable());
+const eventsSchema  = z.array(eventSchema).max(5000);
+
+export const createRunSchema = z.strictObject({
+  id:          z.string().uuid(),
+  name:        z.string().min(1),
+  kind:        kindSchema.default('hurdles'),
+  discipline:  z.string().min(1),
+  date:        z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  hurdleCount: z.number().int().min(0).max(15),
+  course:      courseSchema.optional(),
+  calibration: calibrationSchema.optional(),
+  metrics:     metricsSchema.optional(),
+  events:      eventsSchema.default([]),
+  notes:       z.string().default(''),
+  seasonId:    z.string().uuid().optional(),
+  createdAt:   z.number(),
+});
+
+export const updateRunSchema = z.strictObject({
+  events:      eventsSchema.optional(),
+  notes:       z.string().optional(),
+  seasonId:    z.string().uuid().nullable().optional(),
+  name:        z.string().min(1).optional(),
+  kind:        kindSchema.optional(),
+  discipline:  z.string().min(1).optional(),
+  hurdleCount: z.number().int().min(0).max(15).optional(),
+  course:      courseSchema.nullable().optional(),
+  calibration: calibrationSchema.nullable().optional(),
+  metrics:     metricsSchema.nullable().optional(),
+});
+
+export const coursePresetsSchema = z.array(z.strictObject({
+  id:     z.string().uuid(),
+  name:   z.string().trim().min(1).max(60),
+  course: courseSchema,
+})).max(50);

@@ -1,6 +1,7 @@
 import { Card, Text, Badge, Group, ActionIcon, Menu } from '@mantine/core';
 import { IconDotsVertical, IconTrash, IconChartBar, IconVideo, IconChartLine } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { computeStats, formatTime } from '../../lib/compute';
 import type { Run } from '../../types';
 
@@ -11,6 +12,7 @@ interface Props {
 
 export function RunCard({ run, onDelete }: Props) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const stats = computeStats(run);
   const totalLabel = stats.totalTime ? formatTime(stats.totalTime) : '—';
 
@@ -36,7 +38,7 @@ export function RunCard({ run, onDelete }: Props) {
         </Menu>
       </Group>
       <Group gap="xs">
-        <Badge variant="light">{run.discipline}</Badge>
+        <Badge variant="light" tt="none">{run.discipline === 'custom' && run.course ? `${run.course.distance} ${t('unit.m')} · ${run.course.hurdleCount}H` : t(`discipline.${run.discipline}`, { defaultValue: run.discipline })}</Badge>
         <Text size="sm" c="dimmed">{run.date}</Text>
         <Text size="sm" fw={500} ml="auto">{totalLabel}</Text>
       </Group>

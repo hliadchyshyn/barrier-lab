@@ -1,4 +1,5 @@
 import type { Run, HurdleEvent, RunStats, SplitStat, SplitDelta } from '../types';
+import { resolveCourse } from './course';
 
 export function formatTime(seconds: number): string {
   if (seconds < 60) return seconds.toFixed(2);
@@ -32,16 +33,25 @@ export function computeStats(run: Run): RunStats {
 
   const ordered: HurdleEvent[] = [start, ...hurdles, ...(finish ? [finish] : [])];
   const splits: SplitStat[] = [];
+  const course = resolveCourse(run);
 
   for (let i = 0; i < ordered.length - 1; i++) {
     const from = ordered[i];
     const to   = ordered[i + 1];
     const fromLabel = from.type === 'start' ? 'Start' : `H${from.hurdleIndex}`;
     const toLabel   = to.type === 'finish'  ? 'Finish' : `H${to.hurdleIndex}`;
+    const duration = to.videoTime - from.videoTime;
+    const isInterHurdle = from.type === 'hurdle' && to.type === 'hurdle';
+    // H n marks touchdown after hurdle n; the landing offset cancels only between two touchdowns,
+    // so distance is exact for hurdle→hurdle splits and unknown for start→H1 / Hn→finish.
+    const distance = isInterHurdle && course
+      ? interHurdleDistance(course.marks, from.hurdleIndex!, to.hurdleIndex!)
+      : undefined;
     splits.push({
       label: `${fromLabel}→${toLabel}`,
-      duration: to.videoTime - from.videoTime,
-      isInterHurdle: from.type === 'hurdle' && to.type === 'hurdle',
+      duration,
+      isInterHurdle,
+      ...(distance !== undefined && duration > 0 ? { distance, speed: distance / duration } : {}),
     });
   }
 
@@ -69,6 +79,12 @@ export function computeStats(run: Run): RunStats {
     bestHurdleIndex,
     worstHurdleIndex,
   };
+}
+
+function interHurdleDistance(marks: number[], from: number, to: number): number | undefined {
+  const a = marks[from - 1];
+  const b = marks[to - 1];
+  return a === undefined || b === undefined ? undefined : Math.round((b - a) * 1000) / 1000;
 }
 
 export function computeDelta(a: RunStats, b: RunStats): SplitDelta[] {

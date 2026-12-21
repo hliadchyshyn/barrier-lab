@@ -90,7 +90,7 @@ export function AnnotatePage() {
   }, [runId]);
 
   const handleMark = useCallback((evt: HurdleEvent) => {
-    setEvents(prev => [...prev, evt]);
+    setEvents(prev => [...prev, { source: 'manual', ...evt }]);
     setSelectedEventIdx(null);
   }, []);
 

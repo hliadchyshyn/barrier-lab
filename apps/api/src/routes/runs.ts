@@ -1,37 +1,11 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { z } from 'zod';
 import { eq, and, desc } from 'drizzle-orm';
 import { db } from '../db';
 import { runs } from '../db/schema';
 import { requireAuth } from '../middleware/requireAuth';
-import type { HurdleEvent } from '@barrier-lab/types';
+import { createRunSchema, updateRunSchema } from './runSchemas';
 import type { AppVariables } from '../types';
-
-const hurdleEventSchema = z.object({
-  type:        z.enum(['start', 'hurdle', 'finish']),
-  hurdleIndex: z.number().optional(),
-  videoTime:   z.number(),
-});
-
-const createSchema = z.object({
-  id:          z.string().uuid(),
-  name:        z.string().min(1),
-  discipline:  z.string().min(1),
-  date:        z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  hurdleCount: z.number().int().min(1),
-  events:      z.array(hurdleEventSchema).default([]),
-  notes:       z.string().default(''),
-  seasonId:    z.string().uuid().optional(),
-  createdAt:   z.number(),
-});
-
-const updateSchema = z.object({
-  events:   z.array(hurdleEventSchema).optional(),
-  notes:    z.string().optional(),
-  seasonId: z.string().uuid().nullable().optional(),
-  name:     z.string().min(1).optional(),
-});
 
 export const runsRouter = new Hono<{ Variables: AppVariables }>();
 
@@ -55,13 +29,12 @@ runsRouter.get('/', async (c) => {
   return c.json(rows);
 });
 
-runsRouter.post('/', zValidator('json', createSchema), async (c) => {
+runsRouter.post('/', zValidator('json', createRunSchema), async (c) => {
   const userId = c.get('userId') as string;
   const body   = c.req.valid('json');
   const [row]  = await db.insert(runs).values({
     ...body,
     userId,
-    events: body.events as HurdleEvent[],
     createdAt: new Date(body.createdAt),
   }).returning();
   return c.json(row, 201);
@@ -76,7 +49,7 @@ runsRouter.get('/:id', async (c) => {
   return c.json(row);
 });
 
-runsRouter.patch('/:id', zValidator('json', updateSchema), async (c) => {
+runsRouter.patch('/:id', zValidator('json', updateRunSchema), async (c) => {
   const userId = c.get('userId') as string;
   const id     = c.req.param('id');
   const body   = c.req.valid('json');

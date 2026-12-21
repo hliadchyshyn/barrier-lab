@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { db } from '../db';
 import { deleteVideo } from '../lib/videoStorage';
 import { api } from '../lib/apiClient';
+import { toRun } from '../lib/runRecord';
 import type { Run } from '../types';
 
 interface RunsStore {
@@ -13,21 +14,6 @@ interface RunsStore {
   deleteRun: (id: string) => Promise<void>;
   compareIds: [string | null, string | null];
   setCompareId: (slot: 0 | 1, id: string | null) => void;
-}
-
-function toRun(row: Record<string, unknown>): Run {
-  return {
-    id:          row.id as string,
-    name:        row.name as string,
-    date:        row.date as string,
-    discipline:  row.discipline as Run['discipline'],
-    hurdleCount: row.hurdleCount as number,
-    events:      (row.events ?? []) as Run['events'],
-    notes:       (row.notes ?? '') as string,
-    createdAt:   typeof row.createdAt === 'string'
-                   ? new Date(row.createdAt).getTime()
-                   : row.createdAt as number,
-  };
 }
 
 export const useRunsStore = create<RunsStore>((set) => ({
