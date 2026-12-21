@@ -42,7 +42,8 @@ function buildCalibration(run: Run, fps: number, slowMo: number, taps: TapCal | 
   const savedMode = run.calibration?.mode ?? (run.kind === 'sprint' ? 'marks' : 'none');
   return {
     ...rest,
-    mode: s.homography ? 'static-homography' : savedMode === 'static-homography' ? 'marks' : savedMode,
+    mode: s.homography ? (s.homography.panning ? 'pan-tracking' : 'static-homography')
+      : savedMode === 'static-homography' || savedMode === 'pan-tracking' ? 'marks' : savedMode,
     ...(s.homography ? { homography: s.homography } : {}),
     fps,
     ...(slowMo > 1 ? { slowMoFactor: slowMo } : {}),
@@ -124,7 +125,7 @@ export function AnnotatePage() {
   const now = () => videoElRef.current?.currentTime ?? currentTime;
   const seek = (time: number) => { if (videoElRef.current) videoElRef.current.currentTime = Math.max(0, time); };
   const assist = useSprintAssist({
-    enabled: sprint, videoRef: videoElRef, videoSrc, currentTime, now, seek, slots, events, marks, commit,
+    enabled: sprint, runId, videoRef: videoElRef, videoSrc, currentTime, now, seek, slots, events, marks, commit,
     pose: { frames: pose.videoFrames, fps: pose.fps, size: pose.size },
     homography: shotCal?.homography, setHomography: h => setShotCal(c => ({ ...c, homography: h })),
     onToolOpened: () => { setToolsOpen(false); setTool(null); },

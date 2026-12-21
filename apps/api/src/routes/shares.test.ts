@@ -17,6 +17,7 @@ describe('share links', () => {
     const id = '00000000-0000-4000-8000-000000000001';
     expect((await app.request(`/api/runs/${id}/shares`, { method: 'POST' })).status).toBe(401);
     expect((await app.request(`/api/runs/${id}/comments`)).status).toBe(401);
+    expect((await app.request('/api/profile/advice-rules', { method: 'PUT', body: '[]', headers: { 'Content-Type': 'application/json' } })).status).toBe(401);
   });
 
   it('validates comments', () => {

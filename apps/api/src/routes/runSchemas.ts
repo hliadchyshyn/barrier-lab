@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENT_TYPES, type EventType } from '@barrier-lab/types';
+import { EVENT_TYPES, METRICS, type EventType } from '@barrier-lab/types';
 
 // Every object is strict: unknown fields are rejected, not silently stored in jsonb.
 export const courseSchema = z.strictObject({
@@ -30,6 +30,8 @@ export const calibrationSchema = z.strictObject({
     lengthM: z.number().positive().max(200),
     widthM:  z.number().positive().max(50),
     startM:  z.number().min(0).max(1000),
+    time:    z.number().min(0).max(36000).optional(),
+    panning: z.boolean().optional(),
   }).optional(),
 });
 
@@ -90,3 +92,11 @@ export const coursePresetsSchema = z.array(z.strictObject({
   name:   z.string().trim().min(1).max(60),
   course: courseSchema,
 })).max(50);
+
+const ruleBase = { id: z.string().uuid(), op: z.enum(['<', '>']), value: z.number().finite(), text: z.string().trim().min(1).max(300) };
+/** A coach's advice rules (whole list); each metric must belong to the rule's kind of session. */
+export const adviceRulesSchema = z.array(z.discriminatedUnion('kind', [
+  z.strictObject({ ...ruleBase, kind: z.literal('hurdles'), metric: z.enum(METRICS.hurdles) }),
+  z.strictObject({ ...ruleBase, kind: z.literal('sprint'), metric: z.enum(METRICS.sprint) }),
+  z.strictObject({ ...ruleBase, kind: z.literal('shotput'), metric: z.enum(METRICS.shotput) }),
+])).max(100);

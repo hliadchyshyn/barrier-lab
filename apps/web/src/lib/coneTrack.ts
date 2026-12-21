@@ -23,7 +23,7 @@ export function toGray(rgba: ArrayLike<number>, width: number, height: number): 
 }
 
 /** Zero-mean patch around (cx, cy) with its norm; null when it leaves the image or is flat. */
-function patch(img: Gray, cx: number, cy: number, half: number): { v: Float32Array; norm: number } | null {
+export function patch(img: Gray, cx: number, cy: number, half: number): { v: Float32Array; norm: number } | null {
   if (cx - half < 0 || cy - half < 0 || cx + half >= img.width || cy + half >= img.height) return null;
   const n = (2 * half + 1) ** 2;
   const v = new Float32Array(n);

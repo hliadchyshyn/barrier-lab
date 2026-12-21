@@ -17,6 +17,27 @@ export function footPoint(lm: Landmark[], foot: Foot, size: FrameSize): Pt {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
+/** Frame px → track m at a video time; null where that frame has no mapping (mode D: outside the camera track). */
+export type TrackAt = (time: number) => Homography | null;
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/**
+ * Where the stance foot stood, m along the track. A foot in contact does not move on the track, so all frames
+ * from touchdown to toe-off measure the same spot and their median rejects pose jitter; without a toe-off,
+ * the frame nearest the touchdown.
+ */
+function stanceX(frames: PoseFrame[], foot: Foot, from: number, to: number | undefined, size: FrameSize, at: TrackAt, fps: number): number | undefined {
+  const xs: number[] = [];
+  const add = (f: PoseFrame) => { const H = at(f.time); if (H) xs.push(applyHomography(H, footPoint(f.landmarks, foot, size)).x); };
+  if (to !== undefined) for (const f of frames) if (f.time >= from - 0.5 / fps && f.time <= to + 0.5 / fps) add(f);
+  if (!xs.length) { const f = nearest(frames, from, 1.5 / fps); if (f) add(f); }
+  return xs.length ? median(xs) : undefined;
+}
+
 function nearest(frames: PoseFrame[], time: number, tolerance: number): PoseFrame | null {
   let best: PoseFrame | null = null;
   for (const f of frames) if (!best || Math.abs(f.time - time) < Math.abs(best.time - time)) best = f;
@@ -35,20 +56,20 @@ export interface StepRow {
   flightTime?: number;   // toe-off → next touchdown, real s
 }
 
-/** One row per touchdown; foot positions need the homography and a pose frame at the touchdown. */
+/** One row per touchdown; foot positions need the frame → track mapping and pose frames in the contact. */
 export function stepsFromContacts(
-  events: AnalysisEvent[], frames: PoseFrame[], size: FrameSize, H: Homography | null, timeScale: number, fps: number,
+  events: AnalysisEvent[], frames: PoseFrame[], size: FrameSize, at: TrackAt | null, timeScale: number, fps: number,
 ): StepRow[] {
   const tds = events.filter(e => e.type === 'touchdown' && e.foot).sort((a, b) => a.videoTime - b.videoTime);
   const toeoffs = events.filter(e => e.type === 'toeoff' && e.foot).sort((a, b) => a.videoTime - b.videoTime);
   const rows: StepRow[] = tds.map((td, i) => {
     const foot = td.foot as Foot;
-    const frame = H ? nearest(frames, td.videoTime, 1.5 / fps) : null;
     const next = tds[i + 1]?.videoTime ?? Infinity;
     const off = toeoffs.find(o => o.foot === foot && o.videoTime > td.videoTime && o.videoTime < next);
+    const xM = at ? stanceX(frames, foot, td.videoTime, off?.videoTime, size, at, fps) : undefined;
     return {
       n: i + 1, foot, time: td.videoTime,
-      ...(frame && H ? { xM: applyHomography(H, footPoint(frame.landmarks, foot, size)).x } : {}),
+      ...(xM !== undefined ? { xM } : {}),
       ...(off ? { contactTime: (off.videoTime - td.videoTime) * timeScale } : {}),
       ...(off && Number.isFinite(next) ? { flightTime: (next - off.videoTime) * timeScale } : {}),
     };
@@ -68,12 +89,14 @@ export function stepsFromContacts(
  * Position along the track per frame, m: the pelvis's x on screen dropped to the lower ankle's y,
  * which lies near the track surface; only that point may go through the ground-plane homography.
  */
-export function groundPositions(frames: PoseFrame[], size: FrameSize, H: Homography): { time: number; x: number }[] {
-  return frames.map(f => {
+export function groundPositions(frames: PoseFrame[], size: FrameSize, at: TrackAt): { time: number; x: number }[] {
+  return frames.flatMap(f => {
+    const H = at(f.time);
+    if (!H) return [];
     const lm = f.landmarks;
     const pelvisX = ((lm[23].x + lm[24].x) / 2) * size.width;
     const groundY = Math.max(...ANKLES.map(i => lm[i].y)) * size.height;
-    return { time: f.time, x: applyHomography(H, { x: pelvisX, y: groundY }).x };
+    return [{ time: f.time, x: applyHomography(H, { x: pelvisX, y: groundY }).x }];
   });
 }
 

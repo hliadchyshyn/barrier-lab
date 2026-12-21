@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { profiles } from '../db/schema';
 import { requireAuth } from '../middleware/requireAuth';
-import { coursePresetsSchema } from './runSchemas';
+import { adviceRulesSchema, coursePresetsSchema } from './runSchemas';
 import type { AppVariables } from '../types';
 
 export const profileRouter = new Hono<{ Variables: AppVariables }>();
@@ -32,6 +32,21 @@ profileRouter.put('/course-presets', zValidator('json', coursePresetsSchema), as
       .returning({ coursePresets: profiles.coursePresets });
     if (!row) return c.json({ error: 'Not found' }, 404);
     return c.json(row.coursePresets);
+  } catch {
+    return c.json({ error: 'Internal server error' }, 500);
+  }
+});
+
+// Replaces the user's advice rules (whole list; at most 100)
+profileRouter.put('/advice-rules', zValidator('json', adviceRulesSchema), async (c) => {
+  const userId = c.get('userId') as string;
+  const rules = c.req.valid('json');
+  try {
+    const [row] = await db.update(profiles).set({ adviceRules: rules })
+      .where(eq(profiles.id, userId))
+      .returning({ adviceRules: profiles.adviceRules });
+    if (!row) return c.json({ error: 'Not found' }, 404);
+    return c.json(row.adviceRules);
   } catch {
     return c.json({ error: 'Internal server error' }, 500);
   }

@@ -3,18 +3,21 @@ import { useTranslation } from 'react-i18next';
 import type { AnalysisEvent, Calibration, TrackRect } from '../../types';
 import type { Slot } from '../../lib/eventSlots';
 import { placeEvent } from '../../lib/eventSlots';
-import { trackHomography } from '../../lib/homography';
+import { applyHomography, invert } from '../../lib/homography';
+import { motionAt, panFits, trackAt } from '../../lib/panTrack';
 import { groundPositions, markCrossings } from '../../lib/sprintSteps';
 import { frameAtTime } from '../annotate/pose/derive';
 import type { Landmark, FrameSize } from '../../lib/poseMath';
 import { DEFAULT_RECT, SprintLayer, SprintPanel, type SprintTool } from './SprintMarkup';
 import { useConeTrack } from './useConeTrack';
+import { usePanTrack } from './usePanTrack';
 
 type Events = AnalysisEvent[];
 type Pt = { x: number; y: number };
 
 interface Args {
   enabled: boolean;
+  runId: string | undefined;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   videoSrc: string | null;
   currentTime: number;
@@ -30,14 +33,21 @@ interface Args {
   onToolOpened: () => void;
 }
 
-/** Sprint modes B (cone tracking) and C (four-cone rectangle): the overlay and the panel under the video. */
+/** Sprint modes B (cone tracking), C (four-cone rectangle) and D (rectangle + panning camera): overlay and panel. */
 export function useSprintAssist(a: Args) {
   const { t } = useTranslation();
   const [tool, setToolState] = useState<SprintTool | null>(null);
   const [pending, setPending] = useState<Pt[]>([]); // rectangle taps before all four are in
-  const [rectDims, setRectDims] = useState<Omit<TrackRect, 'img'>>(() => a.homography ?? DEFAULT_RECT);
+  const [pendingTime, setPendingTime] = useState(0);  // the frame they were tapped on
+  const [draftDims, setRectDims] = useState<Omit<TrackRect, 'img'>>(DEFAULT_RECT);
+  // the saved rectangle wins: the run loads after this hook first renders
+  const rectDims: Omit<TrackRect, 'img'> = a.homography
+    ? { lengthM: a.homography.lengthM, widthM: a.homography.widthM, startM: a.homography.startM, panning: a.homography.panning }
+    : draftDims;
   const [coneMark, setConeMark] = useState<string | null>(null);
   const cone = useConeTrack();
+  const panTrack = usePanTrack(a.runId);
+  const fps = Math.max(a.pose.fps, 1);
 
   const markSlots = a.slots.filter(s => s.event.type === 'mark');
   const done = new Set(a.events.filter(e => e.type === 'mark').map(e => `m${e.markIndex}`));
@@ -55,9 +65,13 @@ export function useSprintAssist(a: Args) {
       return;
     }
     const px = { x: p.x * v.videoWidth, y: p.y * v.videoHeight };
-    const next = a.homography ? [px] : [...pending, px];
-    if (next.length === 4) { a.setHomography({ ...rectDims, img: next }); setPending([]); }
-    else { if (a.homography) a.setHomography(undefined); setPending(next); }
+    const time = a.now();
+    // a panning camera moves between frames: all four cones must be tapped on one frame
+    const sameFrame = Math.abs(time - pendingTime) <= 0.5 / fps;
+    const next = a.homography || !sameFrame ? [px] : [...pending, px];
+    if (next.length === 1) setPendingTime(time);
+    if (next.length === 4) { a.setHomography({ ...draftDims, img: next, time }); setPending([]); }
+    else { if (a.homography) { setRectDims(rectDims); a.setHomography(undefined); } setPending(next); }
   };
 
   // Tracked cone at the shown frame, for checking the track by eye
@@ -78,9 +92,9 @@ export function useSprintAssist(a: Args) {
     cone.cancel();
   };
 
-  const H = useMemo(() => (a.homography ? trackHomography(a.homography) : null), [a.homography]);
-  const marksFromRect = H && a.homography && a.pose.size && a.pose.frames.length && a.marks?.length ? () => {
-    const series = groundPositions(a.pose.frames, a.pose.size!, H);
+  const at = useMemo(() => (a.homography ? trackAt(a.homography, panTrack.pan, fps) : null), [a.homography, panTrack.pan, fps]);
+  const marksFromRect = at && a.homography && a.pose.size && a.pose.frames.length && a.marks?.length ? () => {
+    const series = groundPositions(a.pose.frames, a.pose.size!, at);
     const found = markCrossings(series, a.marks!, a.homography!);
     a.commit(ev => {
       // auto marks from the rectangle replace earlier auto marks; manual marks stay
@@ -92,11 +106,26 @@ export function useSprintAssist(a: Args) {
     });
   } : null;
 
+  // Mode D: the rectangle drawn where the camera motion puts it on the shown frame (checks the motion by eye)
+  const panning = !!a.homography?.panning;
+  const panReady = !!a.homography && panFits(a.homography, panTrack.pan, fps);
+  const shownRect = (() => {
+    if (!panning || !a.homography) return rectPts;
+    if (!panReady) return Math.abs(a.currentTime - (a.homography.time ?? -1)) <= 0.5 / fps ? rectPts : [];
+    const M = motionAt(panTrack.pan!, a.currentTime, fps), back = M ? invert(M) : null;
+    return back ? rectPts.map(p => applyHomography(back, p)) : [];
+  })();
+  const poseRange = a.pose.frames.length ? [a.pose.frames[0].time, a.pose.frames[a.pose.frames.length - 1].time] : null;
+  const computePan = a.homography?.time !== undefined && a.videoSrc && poseRange ? () => {
+    const ref = a.homography!.time!;
+    panTrack.compute(a.videoSrc!, Math.min(poseRange[0], ref), Math.max(poseRange[1], ref), ref);
+  } : null;
+
   if (!a.enabled) return { layer: null, panel: null, close: () => {} };
 
   return {
     close: () => setTool(null),
-    layer: <SprintLayer videoRef={a.videoRef} tool={tool} rectPts={rectPts} cone={coneHere} onTap={tap} />,
+    layer: <SprintLayer videoRef={a.videoRef} tool={tool} rectPts={tool === 'rect' && pending.length ? pending : shownRect} cone={coneHere} onTap={tap} />,
     panel: (
       <SprintPanel
         tool={tool} onTool={setTool}
@@ -109,9 +138,11 @@ export function useSprintAssist(a: Args) {
         onCancelCone={cone.cancel}
         hasPose={a.pose.frames.length > 0 && frameAtTime(a.pose.frames, a.currentTime, a.pose.fps) !== null}
         rect={rectDims} rectCount={rectPts.length}
-        onRect={r => { setRectDims(r); if (a.homography) a.setHomography({ ...r, img: a.homography.img }); }}
+        onRect={r => { setRectDims(r); if (a.homography) a.setHomography({ ...r, img: a.homography.img, time: a.homography.time }); }}
         onClearRect={() => { setPending([]); a.setHomography(undefined); }}
         onMarksFromRect={marksFromRect}
+        panState={panTrack.state} panReady={panReady} panFrames={panReady ? panTrack.pan!.toRef.filter(Boolean).length : 0}
+        onComputePan={computePan} onCancelPan={panTrack.cancel}
       />
     ),
   };

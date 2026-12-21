@@ -20,10 +20,20 @@ export interface DraftEntry {
   savedAt: number;
 }
 
+/** Camera motion for mode D (panning camera), derived from the video; recomputable, never leaves the device. */
+export interface PanTrackEntry {
+  runId: string;
+  refTime: number;                 // the frame the cones were tapped in
+  times: number[];                 // decoded frames, video s
+  toRef: (number[] | null)[];      // per frame: 3×3 row-major, frame px → px of the frame at refTime
+  createdAt: number;
+}
+
 export class BarrierLabDB extends Dexie {
   runs!: Table<Run, string>;
   poseCache!: Table<PoseCacheEntry, [string, string]>;
   drafts!: Table<DraftEntry, string>;
+  panTracks!: Table<PanTrackEntry, string>;
 
   constructor(name = 'barrier-lab-db') {
     super(name);
@@ -44,5 +54,7 @@ export class BarrierLabDB extends Dexie {
     }));
     // version 4: autosave drafts
     this.version(4).stores({ drafts: 'runId' });
+    // version 5: camera motion for sprint mode D
+    this.version(5).stores({ panTracks: 'runId' });
   }
 }
