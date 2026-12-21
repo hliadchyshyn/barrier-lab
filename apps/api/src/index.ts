@@ -10,6 +10,7 @@ import { runsRouter } from './routes/runs';
 import { videoRouter } from './routes/video';
 import { adminRouter } from './routes/admin';
 import { profileRouter } from './routes/profile';
+import { ownerSharesRouter, sharedRouter } from './routes/shares';
 
 export const app = new Hono();
 
@@ -41,6 +42,8 @@ app.route('/api/runs', runsRouter);
 app.route('/api/runs', videoRouter);
 app.route('/api/admin', adminRouter);
 app.route('/api/profile', profileRouter);
+app.route('/api/runs', ownerSharesRouter);
+app.route('/api/shared', sharedRouter);
 
 if (process.env.NODE_ENV !== 'test') {
   await migrate(db, { migrationsFolder: './drizzle' });

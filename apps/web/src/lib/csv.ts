@@ -16,7 +16,11 @@ export function runsToCSV(runs: Run[]): string {
 }
 
 export function downloadCSV(content: string, filename: string): void {
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  downloadText(content, filename, 'text/csv;charset=utf-8;');
+}
+
+export function downloadText(content: string, filename: string, type = 'text/plain;charset=utf-8;'): void {
+  const blob = new Blob([content], { type });
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
   a.href     = url;

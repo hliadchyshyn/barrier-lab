@@ -25,19 +25,25 @@ import { ActionBar, ACTION_BAR_HEIGHT } from './ActionBar';
 import { AnnotateSheet } from './AnnotateSheet';
 import { PosePanel } from './PosePanel';
 import { useAutosave, useDraft, type DraftPayload, type SaveStatus } from './useAutosave';
-import { ShotLayer, ShotPanel, useShotTaps, type ShotCal } from '../shotput/ShotMarkup';
+import { ShotLayer, ShotPanel, useShotTaps } from '../shotput/ShotMarkup';
+import { useSprintAssist } from '../sprint/useSprintAssist';
 import { FixedCameraNotice } from '../../components/FixedCameraNotice';
 import type { AnalysisEvent, Calibration, Run } from '../../types';
 
 type Events = AnalysisEvent[];
 
 
-function buildCalibration(run: Run, fps: number, slowMo: number, shot: ShotCal | null): Calibration {
-  const { slowMoFactor: _previous, circle, shotTrack, ...rest } = run.calibration ?? {};
-  const s = shot ?? { circle, shotTrack };
+/** Calibration edited by tapping on the video: shot put circle and shot, sprint cone rectangle. */
+type TapCal = Pick<Calibration, 'circle' | 'shotTrack' | 'homography'>;
+
+function buildCalibration(run: Run, fps: number, slowMo: number, taps: TapCal | null): Calibration {
+  const { slowMoFactor: _previous, circle, shotTrack, homography, ...rest } = run.calibration ?? {};
+  const s = taps ?? { circle, shotTrack, homography };
+  const savedMode = run.calibration?.mode ?? (run.kind === 'sprint' ? 'marks' : 'none');
   return {
     ...rest,
-    mode: run.calibration?.mode ?? (run.kind === 'sprint' ? 'marks' : 'none'),
+    mode: s.homography ? 'static-homography' : savedMode === 'static-homography' ? 'marks' : savedMode,
+    ...(s.homography ? { homography: s.homography } : {}),
     fps,
     ...(slowMo > 1 ? { slowMoFactor: slowMo } : {}),
     ...(s.circle ? { circle: s.circle } : {}),
@@ -79,6 +85,11 @@ export function AnnotatePage() {
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration]       = useState(0);
+  // Opened from a coach comment: jump to its frame once the video is ready
+  const seekTo = (location.state as { seekTo?: number } | null)?.seekTo;
+  useEffect(() => {
+    if (seekTo !== undefined && duration > 0 && videoElRef.current) videoElRef.current.currentTime = seekTo;
+  }, [seekTo, duration]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen]     = useState(false);
   const [suggestions, setSuggestions] = useState<number[] | null>(null);
@@ -91,9 +102,9 @@ export function AnnotatePage() {
   const [drawings, setDrawings] = useState<Drawings>(EMPTY_DRAWINGS);
 
   // Shot put scale and shot taps live in the calibration; adopted once from the draft or the saved run
-  const [shotCal, setShotCal] = useState<ShotCal | null>(null);
+  const [shotCal, setShotCal] = useState<TapCal | null>(null);
   useEffect(() => {
-    if (run && draft !== undefined && shotCal === null) setShotCal({ circle: savedCal?.circle, shotTrack: savedCal?.shotTrack });
+    if (run && draft !== undefined && shotCal === null) setShotCal({ circle: savedCal?.circle, shotTrack: savedCal?.shotTrack, homography: savedCal?.homography });
   }, [run, draft, shotCal, savedCal]);
   const shotTaps = useShotTaps(shotCal ?? {}, f => setShotCal(c => f(c ?? {})), fps);
 
@@ -112,6 +123,12 @@ export function AnnotatePage() {
   const marks = sprint ? run?.course?.marks : undefined;
   const now = () => videoElRef.current?.currentTime ?? currentTime;
   const seek = (time: number) => { if (videoElRef.current) videoElRef.current.currentTime = Math.max(0, time); };
+  const assist = useSprintAssist({
+    enabled: sprint, videoRef: videoElRef, videoSrc, currentTime, now, seek, slots, events, marks, commit,
+    pose: { frames: pose.videoFrames, fps: pose.fps, size: pose.size },
+    homography: shotCal?.homography, setHomography: h => setShotCal(c => ({ ...c, homography: h })),
+    onToolOpened: () => { setToolsOpen(false); setTool(null); },
+  });
 
   const stepVideo = useCallback((n: number) => {
     const v = videoElRef.current;
@@ -206,7 +223,7 @@ export function AnnotatePage() {
         </Stack>
         <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
           <ActionIcon size={40} variant={toolsOpen ? 'filled' : 'default'} aria-label={t('tools.title')} aria-pressed={toolsOpen}
-            onClick={() => { setToolsOpen(o => !o); setTool(null); shotTaps.setMode(null); }}>
+            onClick={() => { setToolsOpen(o => !o); setTool(null); shotTaps.setMode(null); assist.close(); }}>
             <IconTools size={20} />
           </ActionIcon>
           <ActionIcon size={40} variant="default" onClick={() => setSheetOpen(true)} aria-label={t('annotate.sheet.title')}>
@@ -238,6 +255,7 @@ export function AnnotatePage() {
           )}
           {shotput && <ShotLayer videoRef={videoElRef} mode={shotTaps.mode} cal={shotCal ?? {}} pending={shotTaps.pending}
             currentTime={currentTime} onTap={p => { shotTaps.tap(p, now()); if (shotTaps.mode === 'shot') stepVideo(1); }} />}
+          {assist.layer}
           {toolsOpen && <ToolLayer videoRef={videoElRef} tool={tool} drawings={drawings} onTap={p => tool && setDrawings(d => addPoint(d, tool, p))} />}
           </>}
         />
@@ -246,6 +264,7 @@ export function AnnotatePage() {
             onStopwatchStart={() => setDrawings(d => ({ ...d, stopwatchFrom: now() }))}
             currentTime={currentTime} fps={fps} timeScale={1 / slowMo} />
         )}
+        {assist.panel}
         {shotput && (
           <ShotPanel mode={shotTaps.mode} onMode={m => { shotTaps.setMode(m); if (m) { setToolsOpen(false); setTool(null); } }}
             cal={shotCal ?? {}} onClear={shotTaps.clear} timeScale={1 / slowMo}

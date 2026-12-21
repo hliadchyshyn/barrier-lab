@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { AuthGuard } from './components/AuthGuard';
@@ -14,11 +14,14 @@ const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage').th
 const TrendsPage    = lazy(() => import('./features/trends/TrendsPage').then(m => ({ default: m.TrendsPage })));
 const ComparePage   = lazy(() => import('./features/compare/ComparePage').then(m => ({ default: m.ComparePage })));
 const AdminPage     = lazy(() => import('./features/admin/AdminPage').then(m => ({ default: m.AdminPage })));
+const SharedRunPage = lazy(() => import('./features/share/SharedRunPage').then(m => ({ default: m.SharedRunPage })));
 const ProfilePage   = lazy(() => import('./features/profile/ProfilePage').then(m => ({ default: m.ProfilePage })));
 
 export const router = createBrowserRouter([
   { path: '/login',    element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
+  // Public: a coach opens a share link without an account
+  { path: '/shared/:token', element: <Suspense fallback={null}><SharedRunPage /></Suspense> },
   {
     element: <AuthGuard />,
     children: [{
