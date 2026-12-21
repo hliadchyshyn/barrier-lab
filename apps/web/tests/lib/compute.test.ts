@@ -43,6 +43,17 @@ describe('computeStats', () => {
     expect(stats.totalTime).toBeNull();
   });
 
+  it('computes what exists when marked out of order: no start, a hurdle skipped', () => {
+    const stats = computeStats(makeRun([
+      { type: 'finish', videoTime: 13.75 },
+      { type: 'hurdle', hurdleIndex: 3, videoTime: 5.42 },
+      { type: 'hurdle', hurdleIndex: 1, videoTime: 2.75 },
+    ]));
+    expect(stats.totalTime).toBeNull();
+    expect(stats.splits.map(s => s.label)).toEqual(['H1→H3', 'H3→Finish']);
+    expect(stats.splits[0].duration).toBeCloseTo(2.67);
+  });
+
   it('finds best and worst hurdle by inter-hurdle split', () => {
     const stats = computeStats(makeRun(events));
     // H1→H2 = 1.35, H2→H3 = 1.32 → best is H2→H3 (index 2), worst is H1→H2 (index 1)

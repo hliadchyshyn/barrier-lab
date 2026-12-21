@@ -111,7 +111,7 @@ export function PoseCanvas({ allLandmarks, selectedPoseIdx, videoRef }: OverlayP
         width: '100%',
         height: '100%',
         pointerEvents: 'none',
-        borderRadius: 8,
+        objectFit: 'contain', // same letterboxing as the video under it
       }}
     />
   );

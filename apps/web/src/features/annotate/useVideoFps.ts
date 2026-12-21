@@ -9,6 +9,10 @@ async function probeFps(video: HTMLVideoElement): Promise<number | null> {
   if (!('requestVideoFrameCallback' in video)) return null;
   const saved = { time: video.currentTime, muted: video.muted, rate: video.playbackRate };
   const times: number[] = [];
+  // A seek by the user during the probe wins over restoring the old position
+  let userTime: number | null = null;
+  const onSeeking = () => { userTime = video.currentTime; };
+  video.addEventListener('seeking', onSeeking);
   video.muted = true;
   video.playbackRate = 0.25;
   try {
@@ -25,10 +29,11 @@ async function probeFps(video: HTMLVideoElement): Promise<number | null> {
   } catch {
     return null; // autoplay blocked or decode error — caller keeps the default and user can set fps manually
   } finally {
+    video.removeEventListener('seeking', onSeeking);
     video.pause();
     video.muted = saved.muted;
     video.playbackRate = saved.rate;
-    video.currentTime = saved.time;
+    video.currentTime = userTime ?? saved.time;
   }
   return estimateFps(times);
 }

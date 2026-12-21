@@ -28,11 +28,8 @@ export function computeStats(run: Run): RunStats {
     .filter(e => e.type === 'hurdle')
     .sort((a, b) => (a.hurdleIndex ?? 0) - (b.hurdleIndex ?? 0));
 
-  if (!start) {
-    return { totalTime: null, splits: [], interHurdleSplits: [], consistency: null, bestHurdleIndex: null, worstHurdleIndex: null };
-  }
-
-  const ordered: HurdleEvent[] = [start, ...hurdles, ...(finish ? [finish] : [])];
+  // Any marking order: splits are computed for whatever pairs exist
+  const ordered: HurdleEvent[] = [...(start ? [start] : []), ...hurdles, ...(finish ? [finish] : [])];
   const splits: SplitStat[] = [];
   const course = resolveCourse(run);
   const scale = timeScale(run.calibration);
@@ -74,7 +71,7 @@ export function computeStats(run: Run): RunStats {
   }
 
   return {
-    totalTime: finish ? (finish.videoTime - start.videoTime) * scale : null,
+    totalTime: start && finish ? (finish.videoTime - start.videoTime) * scale : null,
     splits,
     interHurdleSplits,
     consistency,

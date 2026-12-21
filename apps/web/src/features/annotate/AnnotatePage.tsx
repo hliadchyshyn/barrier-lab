@@ -1,28 +1,77 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  Stack, Button, Group, Title, Divider, Alert, Text,
-  Collapse, ActionIcon, Loader, SegmentedControl, Progress, Center,
-} from '@mantine/core';
-import { IconChevronDown, IconChevronUp, IconRun, IconX, IconSearch } from '@tabler/icons-react';
+import { ActionIcon, Alert, Box, Button, Center, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
 import { useRunsStore } from '../../store/runs';
 import { loadVideoUrl } from '../../lib/videoStorage';
 import { api } from '../../lib/apiClient';
+import { stepFrameTime } from '../../lib/frameTiming';
+import { initHistory, pushHistory, redo, undo, type History } from '../../lib/eventHistory';
+import { eventKey, moveEvent, nextSlot, placeEvent, removeEvent, slotsFor, type Slot } from '../../lib/eventSlots';
 import { VideoPlayer } from './VideoPlayer';
-import { AnnotationControls } from './AnnotationControls';
 import { EventTimeline } from './EventTimeline';
-import { PoseCanvas, PoseAnglesTable } from './PoseOverlay';
+import { PoseCanvas } from './PoseOverlay';
 import { PhaseTimeline } from './PhaseTimeline';
 import { HurdleSuggestions } from './HurdleSuggestions';
 import { usePose, frameAtTime } from './usePose';
 import { detectHurdlesFromFrames } from './hurdleDetection';
 import { useVideoFps } from './useVideoFps';
-import { stepFrameTime } from '../../lib/frameTiming';
 import { TimingInputs } from './TimingInputs';
-import { SprintControls } from '../sprint/SprintControls';
-import { FixedCameraNotice } from '../../components/FixedCameraNotice';
-import type { Calibration, HurdleEvent } from '../../types';
+import { SlotChips, slotActionLabel, slotShortLabel } from './SlotChips';
+import { EventEditor } from './EventEditor';
+import { ActionBar, ACTION_BAR_HEIGHT } from './ActionBar';
+import { AnnotateSheet } from './AnnotateSheet';
+import { PosePanel } from './PosePanel';
+import { useAutosave, useDraft, type DraftPayload, type SaveStatus } from './useAutosave';
+import type { AnalysisEvent, Calibration, Run } from '../../types';
+
+type Events = AnalysisEvent[];
+
+function useVideoSource(runId: string | undefined, file: File | undefined): string | null {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setSrc(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    if (!runId) return undefined;
+    let mounted = true;
+    let objectUrl: string | null = null;
+    (async () => {
+      const opfsUrl = await loadVideoUrl(runId);
+      if (opfsUrl) {
+        objectUrl = opfsUrl;
+        if (mounted) setSrc(opfsUrl);
+        return;
+      }
+      try {
+        const { url } = await api.get<{ url: string }>(`/api/runs/${runId}/video-url`);
+        if (mounted) setSrc(url);
+      } catch {
+        // no video available: the page shows a notice
+      }
+    })();
+    return () => {
+      mounted = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [runId, file]);
+  return src;
+}
+
+function buildCalibration(run: Run, fps: number, slowMo: number): Calibration {
+  const { slowMoFactor: _previous, ...rest } = run.calibration ?? {};
+  return {
+    ...rest,
+    mode: run.calibration?.mode ?? (run.kind === 'sprint' ? 'marks' : 'none'),
+    fps,
+    ...(slowMo > 1 ? { slowMoFactor: slowMo } : {}),
+  };
+}
+
+const STATUS_COLOR: Record<SaveStatus, string> = { saved: 'dimmed', pending: 'dimmed', offline: 'orange' };
 
 export function AnnotatePage() {
   const { t } = useTranslation();
@@ -31,358 +80,208 @@ export function AnnotatePage() {
   const navigate = useNavigate();
   const { runs, loaded, loadAll, updateRun } = useRunsStore();
   const run = runs.find(r => r.id === runId);
-
   useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
 
-  const [events, setEvents]               = useState<HurdleEvent[]>(run?.events ?? []);
-  // On a direct visit the store loads after the first render: adopt the saved events once, so Save can't wipe them
-  const eventsAdopted = useRef(run !== undefined);
+  // Saved events, or an unsynced draft from this device, adopted once both are loaded
+  const draft = useDraft(runId);
+  const [history, setHistory] = useState<History<Events> | null>(null);
   useEffect(() => {
-    if (run && !eventsAdopted.current) {
-      eventsAdopted.current = true;
-      setEvents(run.events);
-    }
-  }, [run]);
-  const [videoSrc, setVideoSrc]           = useState<string | null>(null);
-  const [currentTime, setCurrentTime]     = useState(0);
-  const [duration, setDuration]           = useState(0);
-  const [seekTarget, setSeekTarget]       = useState<number | null>(null);
-  const [selectedEventIdx, setSelectedEventIdx] = useState<number | null>(null);
-  const [poseOpen, setPoseOpen]           = useState(false);
-  const [suggestions, setSuggestions]     = useState<number[] | null>(null);
+    if (run && draft !== undefined && history === null) setHistory(initHistory(draft?.events ?? run.events));
+  }, [run, draft, history]);
+  const events = useMemo(() => history?.present ?? [], [history]);
+  const commit = useCallback((change: (ev: Events) => Events) => {
+    setHistory(h => (h ? pushHistory(h, change(h.present)) : h));
+  }, []);
 
+  const videoSrc = useVideoSource(runId, location.state?.videoFile);
   const videoElRef = useRef<HTMLVideoElement>(null);
-  const { fps, setFps, detected: fpsDetected } = useVideoFps(videoElRef, videoSrc, run?.calibration?.fps);
-  const [slowMo, setSlowMo] = useState(run?.calibration?.slowMoFactor ?? 1);
-  const savedSlowMo = run?.calibration?.slowMoFactor;
+  const savedCal = draft?.calibration ?? run?.calibration;
+  const { fps, setFps, detected: fpsDetected } = useVideoFps(videoElRef, videoSrc, savedCal?.fps);
+  const [slowMo, setSlowMo] = useState(1);
+  const savedSlowMo = savedCal?.slowMoFactor;
   useEffect(() => { if (savedSlowMo) setSlowMo(savedSlowMo); }, [savedSlowMo]);
-  const {
-    detectOnFrame, analyzeVideo, cancelAnalysis, clearPose, selectPose, selectVideoAthlete,
-    loading: poseLoading,
-    allLandmarks, selectedPoseIdx, angles, phase,
-    videoFrames, isAnalyzingVideo, analysisProgress, videoAthletesCount,
-    error: poseError,
-  } = usePose();
 
-  const frameData = videoFrames.length > 0 ? frameAtTime(videoFrames, currentTime) : null;
-  const displayedAngles = frameData?.angles ?? angles;
-  const displayedPhase  = frameData?.phase  ?? phase;
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration]       = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen]     = useState(false);
+  const [suggestions, setSuggestions] = useState<number[] | null>(null);
 
-  useEffect(() => {
-    const file: File | undefined = location.state?.videoFile;
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setVideoSrc(url);
-      return () => URL.revokeObjectURL(url);
-    }
+  const pose = usePose();
+  const frameData = pose.videoFrames.length > 0 ? frameAtTime(pose.videoFrames, currentTime) : null;
 
-    if (!runId) return undefined;
-    let mounted = true;
-    let objectUrl: string | null = null;
+  // Autosave: Dexie at once, server after a pause
+  const payload: DraftPayload | null = run && history ? { events, calibration: buildCalibration(run, fps, slowMo) } : null;
+  const baseline: DraftPayload | null = run ? { events: run.events, calibration: run.calibration } : null;
+  const upload = useCallback((id: string, p: DraftPayload) => updateRun(id, p), [updateRun]);
+  const { status, flush } = useAutosave(runId, payload, baseline, upload);
 
-    async function loadVideo() {
-      const opfsUrl = await loadVideoUrl(runId!);
-      if (opfsUrl && mounted) {
-        objectUrl = opfsUrl;
-        setVideoSrc(opfsUrl);
-        return;
-      }
-      try {
-        const { url } = await api.get<{ url: string }>(`/api/runs/${runId}/video-url`);
-        if (mounted) setVideoSrc(url);
-      } catch {
-        // no video available
-      }
-    }
+  const slots = useMemo(() => (run ? slotsFor(run) : []), [run]);
+  const next = nextSlot(slots, events);
+  const sprint = run?.kind === 'sprint';
+  const marks = sprint ? run?.course?.marks : undefined;
+  const now = () => videoElRef.current?.currentTime ?? currentTime;
+  const seek = (time: number) => { if (videoElRef.current) videoElRef.current.currentTime = Math.max(0, time); };
 
-    loadVideo();
+  const stepVideo = useCallback((n: number) => {
+    const v = videoElRef.current;
+    if (!v) return;
+    v.pause();
+    v.currentTime = Math.min(v.duration || 0, stepFrameTime(v.currentTime, fps, n));
+  }, [fps]);
 
-    return () => {
-      mounted = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [runId]);
-
-  const handleMark = useCallback((evt: HurdleEvent) => {
-    setEvents(prev => [...prev, { source: 'manual', ...evt }]);
-    setSelectedEventIdx(null);
-  }, []);
-
-  const handleUndo = useCallback(() => {
-    if (selectedEventIdx !== null) {
-      setEvents(prev => prev.filter((_, i) => i !== selectedEventIdx));
-      setSelectedEventIdx(null);
-    } else {
-      setEvents(prev => prev.slice(0, -1));
-    }
-  }, [selectedEventIdx]);
-
-  const handleSelectEvent = useCallback((idx: number) => {
-    setSelectedEventIdx(prev => prev === idx ? null : idx);
-  }, []);
-
-  const handleSave = async () => {
-    if (!run) return;
-    const { slowMoFactor: _previous, ...rest } = run.calibration ?? {};
-    const calibration: Calibration = {
-      ...rest,
-      mode: run.calibration?.mode ?? (run.kind === 'sprint' ? 'marks' : 'none'),
-      fps,
-      ...(slowMo > 1 ? { slowMoFactor: slowMo } : {}),
-    };
-    await updateRun(run.id, { events, calibration });
-    navigate(`/stats/${run.id}`);
+  const placeSlot = (s: Slot) => {
+    commit(ev => placeEvent(ev, s, now()));
+    setSelectedIdx(null);
   };
 
-  // Frame stepping — manipulate video element directly for responsiveness
-  const handleStepBack = useCallback(() => {
-    const v = videoElRef.current;
-    if (!v) return;
-    v.currentTime = stepFrameTime(v.currentTime, fps, -1);
-  }, [fps]);
+  const openResults = useCallback(async () => {
+    await flush();
+    if (runId) navigate(`/stats/${runId}`);
+  }, [flush, navigate, runId]);
 
-  const handleStepForward = useCallback(() => {
-    const v = videoElRef.current;
-    if (!v) return;
-    v.currentTime = Math.min(v.duration || 0, stepFrameTime(v.currentTime, fps, 1));
-  }, [fps]);
+  const handleMain = () => (next ? placeSlot(next) : void openResults());
 
-  const handleAnalyzePose = useCallback(() => {
-    const video = videoElRef.current;
-    if (!video) return;
-    detectOnFrame(video);
-  }, [detectOnFrame]);
+  const handleChip = (s: Slot) => {
+    const idx = events.findIndex(e => eventKey(e) === s.key);
+    if (idx < 0) return placeSlot(s);
+    setSelectedIdx(idx === selectedIdx ? null : idx);
+    seek(events[idx].videoTime);
+  };
 
-  const handleAnalyzeVideo = useCallback(() => {
-    const video = videoElRef.current;
-    if (!video) return;
+  const pickEvent = (idx: number) => {
+    setSelectedIdx(idx);
+    seek(events[idx].videoTime);
+    setSheetOpen(false);
+  };
+
+  const handleUndo = useCallback(() => { setHistory(h => h && undo(h)); setSelectedIdx(null); }, []);
+  const handleRedo = useCallback(() => { setHistory(h => h && redo(h)); setSelectedIdx(null); }, []);
+
+  // Desktop hotkeys (frames and speed live in the player): Enter = main action, Z / Shift+Z = undo / redo
+  const mainRef = useRef(handleMain);
+  mainRef.current = handleMain;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest('input, textarea, [contenteditable="true"], button, [role="dialog"]')) return;
+      if (e.key === 'Enter') { e.preventDefault(); mainRef.current(); }
+      else if (e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); (e.shiftKey ? handleRedo : handleUndo)(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleUndo, handleRedo]);
+
+  const handleAnalyzeFrame = () => { if (videoElRef.current) pose.detectOnFrame(videoElRef.current); };
+  const handleAnalyzeVideo = () => {
+    if (!videoElRef.current) return;
     setSuggestions(null);
-    analyzeVideo(video);
-  }, [analyzeVideo]);
-
-  const handleTogglePose = useCallback(() => {
-    if (poseOpen) {
-      clearPose();
-      setPoseOpen(false);
-    } else {
-      setPoseOpen(true);
-    }
-  }, [poseOpen, clearPose]);
-
-  const handleDetectHurdles = useCallback(() => {
-    if (!run || videoFrames.length === 0) return;
-    const detected = detectHurdlesFromFrames(videoFrames, run.hurdleCount);
-    setSuggestions(detected);
-  }, [run, videoFrames]);
-
-  // Accept suggestions → add to events, deduplicating by hurdleIndex
-  const handleAcceptSuggestions = useCallback((newEvents: HurdleEvent[]) => {
-    setEvents(prev => {
-      const existingHurdles = new Set(
-        prev.filter(e => e.type === 'hurdle').map(e => e.hurdleIndex),
-      );
-      const toAdd = newEvents.filter(e => !existingHurdles.has(e.hurdleIndex));
-      return [...prev, ...toAdd];
-    });
-  }, []);
+    pose.analyzeVideo(videoElRef.current);
+  };
+  const handleDetectHurdles = () => {
+    if (run && pose.videoFrames.length > 0) setSuggestions(detectHurdlesFromFrames(pose.videoFrames, run.hurdleCount));
+  };
+  const handleAcceptSuggestions = (accepted: Events) => commit(ev => {
+    const have = new Set(ev.map(eventKey));
+    const add = accepted.filter(e => !have.has(eventKey(e))).map(e => ({ ...e, source: 'auto' as const }));
+    return add.length ? [...ev, ...add] : ev;
+  });
 
   if (!loaded) return <Center p="xl"><Loader /></Center>;
   if (!run) return <div>{t('common.notFound')}</div>;
+  if (!history) return <Center p="xl"><Loader /></Center>;
+
+  const selected = selectedIdx !== null ? events[selectedIdx] : null;
+  const labelOf = (e: AnalysisEvent) => slotShortLabel(e, t, marks);
 
   return (
-    <Stack>
-      <Group justify="space-between" wrap="nowrap">
-        <Title order={3} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {run.name}
-        </Title>
-        <Button onClick={handleSave} size="sm" style={{ flexShrink: 0 }}>{t('annotate.saveStats')}</Button>
+    <Stack gap="xs" pb={ACTION_BAR_HEIGHT + 24}>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <Stack gap={0} style={{ minWidth: 0 }}>
+          <Title order={4} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{run.name}</Title>
+          <Text size="xs" c={STATUS_COLOR[status]}>{t(`annotate.saveStatus.${status}`)}</Text>
+        </Stack>
+        <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+          <ActionIcon size={40} variant="default" onClick={() => setSheetOpen(true)} aria-label={t('annotate.sheet.title')}>
+            <IconAdjustmentsHorizontal size={20} />
+          </ActionIcon>
+          <Button size="sm" h={40} onClick={openResults}>{t('annotate.results')}</Button>
+        </Group>
       </Group>
 
       {!videoSrc && (
-        <Alert color="orange">
-          <Text size="sm">{t('annotate.videoUnavailable')}</Text>
-        </Alert>
+        <Alert color="orange" p="xs"><Text size="sm">{t('annotate.videoUnavailable')}</Text></Alert>
       )}
 
-      <div style={{ position: 'relative' }}>
+      {/* Video and timeline stay in view while marking */}
+      <Box style={{ position: 'sticky', top: 'var(--app-shell-header-offset, 0px)', zIndex: 10, background: 'var(--mantine-color-body)', paddingBottom: 4 }}>
         <VideoPlayer
           src={videoSrc}
           onTimeChange={setCurrentTime}
           onDurationChange={setDuration}
-          seekToTime={seekTarget}
           videoElRef={videoElRef}
           fps={fps}
+          overlay={pose.allLandmarks && (
+            <PoseCanvas allLandmarks={pose.allLandmarks} selectedPoseIdx={pose.selectedPoseIdx} videoRef={videoElRef} />
+          )}
         />
-        {poseOpen && (
-          <PoseCanvas allLandmarks={allLandmarks} selectedPoseIdx={selectedPoseIdx} videoRef={videoElRef} />
+        {pose.videoFrames.length > 0 && (
+          <PhaseTimeline frames={pose.videoFrames} duration={duration} currentTime={currentTime} onSeek={seek} />
         )}
-      </div>
+        <Box mt={4}>
+          <EventTimeline events={events} marks={marks} duration={duration} currentTime={currentTime}
+            onSeek={seek} selectedEventIdx={selectedIdx}
+            onSelectEvent={i => setSelectedIdx(prev => (prev === i ? null : i))} />
+        </Box>
+      </Box>
 
-      {videoFrames.length > 0 && (
-        <PhaseTimeline
-          frames={videoFrames}
-          duration={duration}
-          currentTime={currentTime}
-          onSeek={setSeekTarget}
+      <SlotChips slots={slots} events={events} marks={marks}
+        selectedKey={selected ? eventKey(selected) : null} onTap={handleChip} />
+
+      {selected && selectedIdx !== null && (
+        <EventEditor
+          label={labelOf(selected)}
+          time={selected.videoTime}
+          onNudge={n => {
+            const time = stepFrameTime(selected.videoTime, fps, n);
+            commit(ev => moveEvent(ev, selectedIdx, time));
+            seek(time);
+          }}
+          onMoveHere={() => commit(ev => moveEvent(ev, selectedIdx, now()))}
+          onDelete={() => { commit(ev => removeEvent(ev, selectedIdx)); setSelectedIdx(null); }}
+          onClose={() => setSelectedIdx(null)}
         />
       )}
 
-      <EventTimeline
+      {suggestions !== null && (
+        <HurdleSuggestions suggestedTimes={suggestions} hurdleCount={run.hurdleCount} currentTime={currentTime} fps={fps}
+          onAccept={handleAcceptSuggestions} onSeek={seek} onDismiss={() => setSuggestions(null)} />
+      )}
+
+      <AnnotateSheet
+        opened={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        timing={<TimingInputs fps={fps} fpsDetected={fpsDetected} onFpsChange={setFps}
+          slowMo={slowMo} onSlowMoChange={setSlowMo} frameMs={1000 / (fps * slowMo)} />}
         events={events}
-        marks={run.kind === 'sprint' ? run.course?.marks : undefined}
-        duration={duration}
-        currentTime={currentTime}
-        onSeek={setSeekTarget}
-        selectedEventIdx={selectedEventIdx}
-        onSelectEvent={handleSelectEvent}
+        eventLabel={labelOf}
+        onPickEvent={pickEvent}
+        pose={<PosePanel pose={pose} videoReady={!!videoSrc}
+          angles={frameData?.angles ?? pose.angles} phase={frameData?.phase ?? pose.phase}
+          canDetectHurdles={!sprint} onAnalyzeFrame={handleAnalyzeFrame} onAnalyzeVideo={handleAnalyzeVideo}
+          onDetectHurdles={() => { handleDetectHurdles(); setSheetOpen(false); }} />}
       />
 
-      <Divider />
-
-      <TimingInputs fps={fps} fpsDetected={fpsDetected} onFpsChange={setFps}
-        slowMo={slowMo} onSlowMoChange={setSlowMo} frameMs={1000 / (fps * slowMo)} />
-
-      {run.kind === 'sprint' && run.course ? (
-        <SprintControls
-          course={run.course}
-          events={events}
-          currentTime={currentTime}
-          onMark={handleMark}
-          onUndo={handleUndo}
-          onStepBack={handleStepBack}
-          onStepForward={handleStepForward}
-        />
-      ) : (
-        <AnnotationControls
-          run={run}
-          events={events}
-          currentTime={currentTime}
-          onMark={handleMark}
-          onUndo={handleUndo}
-          onStepBack={handleStepBack}
-          onStepForward={handleStepForward}
-          selectedEventIdx={selectedEventIdx}
-        />
-      )}
-
-      {/* Hurdle suggestions panel */}
-      {suggestions !== null && (
-        <HurdleSuggestions
-          suggestedTimes={suggestions}
-          hurdleCount={run.hurdleCount}
-          currentTime={currentTime}
-          fps={fps}
-          onAccept={handleAcceptSuggestions}
-          onSeek={setSeekTarget}
-          onDismiss={() => setSuggestions(null)}
-        />
-      )}
-
-      <Divider />
-
-      {/* Pose analysis section */}
-      <Group justify="space-between" align="center">
-        <Group gap="xs">
-          <IconRun size={18} />
-          <Text fw={500} size="sm">{t('annotate.poseAnalysis')}</Text>
-          <Text size="xs" c="dimmed">{t('annotate.poseHint')}</Text>
-        </Group>
-        <ActionIcon onClick={handleTogglePose} variant="subtle">
-          {poseOpen ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
-        </ActionIcon>
-      </Group>
-
-      <Collapse expanded={poseOpen}>
-        <Stack gap="sm">
-          <FixedCameraNotice />
-          {isAnalyzingVideo && (
-            <Stack gap={4}>
-              <Group justify="space-between">
-                <Text size="xs" c="dimmed">{t('annotate.analyzingVideo')} {Math.round(analysisProgress * 100)}%</Text>
-                <ActionIcon size="xs" variant="subtle" color="red" onClick={cancelAnalysis}>
-                  <IconX size={12} />
-                </ActionIcon>
-              </Group>
-              <Progress value={analysisProgress * 100} animated size="sm" />
-            </Stack>
-          )}
-
-          <Group gap="xs" wrap="wrap">
-            {/* Single frame analysis */}
-            <Button
-              size="xs"
-              variant="default"
-              leftSection={poseLoading ? <Loader size="xs" /> : undefined}
-              onClick={handleAnalyzePose}
-              disabled={!videoSrc || poseLoading || isAnalyzingVideo}
-            >
-              {poseLoading ? t('annotate.loadingModel') : t('annotate.analyzeFrame')}
-            </Button>
-
-            {/* Full video analysis */}
-            <Button
-              size="xs"
-              leftSection={isAnalyzingVideo ? <Loader size="xs" /> : undefined}
-              onClick={handleAnalyzeVideo}
-              disabled={!videoSrc || poseLoading || isAnalyzingVideo}
-            >
-              {t('annotate.analyzeVideo')}
-            </Button>
-
-            {/* Detect hurdles from analysis */}
-            {videoFrames.length > 0 && !isAnalyzingVideo && (
-              <Button
-                size="xs"
-                color="orange"
-                variant="light"
-                leftSection={<IconSearch size={12} />}
-                onClick={handleDetectHurdles}
-              >
-                {t('annotate.detectHurdles')}
-              </Button>
-            )}
-
-            {videoFrames.length > 0 && !isAnalyzingVideo && (
-              <Text size="xs" c="green">
-                {t('annotate.analysisReady', { count: videoFrames.length })}
-              </Text>
-            )}
-          </Group>
-
-          {/* Athlete lane selector — shown after video analysis */}
-          {videoAthletesCount > 1 && (
-            <Group gap="xs" align="center">
-              <Text size="xs" c="dimmed">{t('annotate.selectAthlete')}</Text>
-              <SegmentedControl
-                size="xs"
-                defaultValue="0"
-                onChange={v => selectVideoAthlete(Number(v))}
-                data={Array.from({ length: videoAthletesCount }, (_, i) => ({
-                  label: `${t('annotate.lane')} ${i + 1}`,
-                  value: String(i),
-                }))}
-              />
-            </Group>
-          )}
-
-          {/* Per-frame athlete selector (single-frame analysis) */}
-          {allLandmarks && allLandmarks.length > 1 && (
-            <Group gap="xs" align="center">
-              <Text size="xs" c="dimmed">{t('annotate.athlete')}</Text>
-              <SegmentedControl
-                size="xs"
-                value={String(selectedPoseIdx)}
-                onChange={v => selectPose(Number(v))}
-                data={allLandmarks.map((_, i) => ({ label: `${i + 1}`, value: String(i) }))}
-              />
-            </Group>
-          )}
-
-          {poseError && <Text size="xs" c="red">{poseError}</Text>}
-
-          <PoseAnglesTable angles={displayedAngles} phase={displayedPhase} />
-        </Stack>
-      </Collapse>
+      <ActionBar
+        mainLabel={next ? slotActionLabel(next.event, t, sprint, marks) : t('annotate.doneResults')}
+        mainColor={next?.event.type === 'start' ? 'green' : next?.event.type === 'finish' ? 'red' : next ? (sprint ? 'teal' : 'blue') : 'gray'}
+        onMain={handleMain}
+        onStep={stepVideo}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndo={history.past.length > 0}
+        canRedo={history.future.length > 0}
+      />
     </Stack>
   );
 }
