@@ -22,6 +22,7 @@ export const calibrationSchema = z.strictObject({
   bodyMassKg:   z.number().positive().max(300).optional(),
   heightM:      z.number().positive().max(3).optional(),
   windMs:       z.number().min(-20).max(20).optional(),
+  startDistanceM: z.number().min(0).max(1000).optional(),
 });
 
 export const eventSchema = z.strictObject({

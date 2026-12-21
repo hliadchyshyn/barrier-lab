@@ -27,6 +27,13 @@ export function timeScale(cal?: Calibration): number {
   return 1 / (cal?.slowMoFactor && cal.slowMoFactor > 0 ? cal.slowMoFactor : 1);
 }
 
+export const SPEED_OF_SOUND = 343; // m/s, air at ~20 °C
+
+/** Video time of the gun: a start marked by ear lags by the sound's travel to the camera. */
+export function gunTime(start: AnalysisEvent, cal?: Calibration): number {
+  return start.videoTime - (cal?.startDistanceM ?? 0) / SPEED_OF_SOUND / timeScale(cal);
+}
+
 export function frameMs(cal?: Calibration): number | null {
   return cal?.fps ? (1000 / cal.fps) * timeScale(cal) : null;
 }
@@ -70,7 +77,8 @@ export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'
   // Timing zero: the first crossed mark for a flying start, else the gun (or first movement without a gun)
   const anchor = flying
     ? (marks[0] ? { t: marks[0].videoTime, x: course.marks[marks[0].markIndex!] } : null)
-    : (start ?? firstMove ? { t: (start ?? firstMove)!.videoTime, x: 0 } : null);
+    : start ? { t: gunTime(start, run.calibration), x: 0 }
+    : firstMove ? { t: firstMove.videoTime, x: 0 } : null;
   if (!anchor) return empty;
 
   const points = marks
@@ -96,12 +104,12 @@ export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'
   let fit: AccelerationFit | null = null;
   let fitFrom: SprintAnalysis['fitFrom'] = null;
   let modelOffset = 0;
-  const onset = firstMove ?? start;
-  if (!flying && onset) {
+  const onsetT = firstMove ? firstMove.videoTime : start ? gunTime(start, run.calibration) : null;
+  if (!flying && onsetT !== null) {
     fitFrom = firstMove ? 'first-move' : 'start';
-    fit = fitAcceleration(marks.map(e => ({ t: (e.videoTime - onset.videoTime) * scale, x: course.marks[e.markIndex!] })));
+    fit = fitAcceleration(marks.map(e => ({ t: (e.videoTime - onsetT) * scale, x: course.marks[e.markIndex!] })));
     if (!fit) fitFrom = null;
-    else modelOffset = Math.max(0, (onset.videoTime - anchor.t) * scale);
+    else modelOffset = Math.max(0, (onsetT - anchor.t) * scale);
   }
 
   return { segments, totalTime: last.cumTime, bestIdx, speedDrop, fit, fitFrom, modelOffset, frameMs: frameMs(run.calibration) };

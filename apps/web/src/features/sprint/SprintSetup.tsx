@@ -30,6 +30,7 @@ export function useSprintSetup(course?: CourseSpec | null, calibration?: Calibra
   const [massKg, setMassKg] = useState<number | undefined>(calibration?.bodyMassKg);
   const [heightM, setHeightM] = useState<number | undefined>(calibration?.heightM);
   const [windMs, setWindMs] = useState<number | undefined>(calibration?.windMs);
+  const [startDistanceM, setStartDistanceM] = useState<number | undefined>(calibration?.startDistanceM);
 
   const custom = markMode === 'custom' ? parseMarkList(customText) : [];
   const marks = custom === null ? null : sprintMarks(distance, markMode === 'custom' ? null : Number(markMode), custom);
@@ -44,12 +45,13 @@ export function useSprintSetup(course?: CourseSpec | null, calibration?: Calibra
       ...(massKg ? { bodyMassKg: massKg } : {}),
       ...(heightM ? { heightM } : {}),
       ...(windMs !== undefined ? { windMs } : {}),
+      ...(startDistanceM && startType !== 'flying' ? { startDistanceM } : {}),
     },
   } : null;
 
   return {
     distance, setDistance, markMode, setMarkMode, customText, setCustomText, startType, setStartType,
-    massKg, setMassKg, heightM, setHeightM, windMs, setWindMs, customInvalid: custom === null, choice,
+    massKg, setMassKg, heightM, setHeightM, windMs, setWindMs, startDistanceM, setStartDistanceM, customInvalid: custom === null, choice,
   };
 }
 
@@ -100,6 +102,11 @@ export function SprintSetup({ setup }: { setup: Setup }) {
           { value: 'standing', label: t('sprint.startType.standing') },
           { value: 'flying', label: t('sprint.startType.flying') },
         ]} />
+        {s.startType !== 'flying' && (
+          <NumberInput size="xs" label={t('sprint.startDistance')} description={t('sprint.startDistanceHint')}
+            suffix={m} min={0} max={1000} decimalScale={1}
+            value={s.startDistanceM ?? ''} onChange={v => s.setStartDistanceM(num(v))} />
+        )}
       </Stack>
 
       {s.choice && <CoursePreview course={{ ...s.choice.course, hurdleCount: s.choice.course.marks.length }} />}

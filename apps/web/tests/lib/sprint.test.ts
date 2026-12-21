@@ -86,6 +86,16 @@ describe('analyzeSprint', () => {
     expect(a.speedDrop).toBeCloseTo(20, 9); // 10 → 8 m/s
   });
 
+  it('moves a start marked by ear earlier by the sound travel time', () => {
+    const c = sprintCourse(20, [10, 20], 'blocks');
+    const events = [{ type: 'start' as const, videoTime: 1 }, mark(0, 3), mark(1, 4)];
+    // 68.6 m / 343 m/s = 0.2 s; in a 2× slow-motion export that is 0.4 video seconds
+    const a = analyzeSprint({ course: c, events, calibration: { mode: 'marks', fps: 60, startDistanceM: 68.6 } });
+    expect(a.totalTime).toBeCloseTo(3.2, 9);
+    const slow = analyzeSprint({ course: c, events, calibration: { mode: 'marks', fps: 60, slowMoFactor: 2, startDistanceM: 68.6 } });
+    expect(slow.totalTime).toBeCloseTo(1.7, 9); // (4 − (1 − 0.4)) / 2
+  });
+
   it('frameMs is null without fps', () => {
     expect(frameMs(undefined)).toBeNull();
   });

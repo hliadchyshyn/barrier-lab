@@ -21,6 +21,7 @@ import { useVideoFps } from './useVideoFps';
 import { stepFrameTime } from '../../lib/frameTiming';
 import { TimingInputs } from './TimingInputs';
 import { SprintControls } from '../sprint/SprintControls';
+import { FixedCameraNotice } from '../../components/FixedCameraNotice';
 import type { Calibration, HurdleEvent } from '../../types';
 
 export function AnnotatePage() {
@@ -246,12 +247,10 @@ export function AnnotatePage() {
           course={run.course}
           events={events}
           currentTime={currentTime}
-          videoSrc={videoSrc}
           onMark={handleMark}
           onUndo={handleUndo}
           onStepBack={handleStepBack}
           onStepForward={handleStepForward}
-          onSeek={setSeekTarget}
         />
       ) : (
         <AnnotationControls
@@ -295,6 +294,7 @@ export function AnnotatePage() {
 
       <Collapse expanded={poseOpen}>
         <Stack gap="sm">
+          <FixedCameraNotice />
           {isAnalyzingVideo && (
             <Stack gap={4}>
               <Group justify="space-between">

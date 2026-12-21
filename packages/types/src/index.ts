@@ -22,6 +22,7 @@ export interface Calibration {
   bodyMassKg?: number;
   heightM?: number;
   windMs?: number;              // + = tailwind
+  startDistanceM?: number;      // camera → start line; a start marked by ear lags by distance / speed of sound
 }
 
 export type EventType =

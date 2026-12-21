@@ -219,13 +219,9 @@
   "sprint.height": "Height",
   "sprint.wind": "Wind",
   "sprint.athleteHint": "Optional. Wind: + tailwind, − headwind. Place cones on the lane line next to the athlete and film from far away, perpendicular to the track, to limit parallax.",
-  "sprint.gunNotFound": "No gun shot found in the audio. Mark the start by hand or use first movement.",
-  "sprint.gunFound": "Gun at {{time}} s. Check the frame and undo if it is wrong.",
-  "sprint.gunError": "Could not read the audio of this video.",
   "sprint.markAt": "Mark {{m}} m",
   "sprint.allMarked": "All marks set",
   "sprint.markGun": "Start (gun)",
-  "sprint.findGun": "Find gun shot",
   "sprint.markFirstMove": "First move",
   "sprint.firstMoveHint": "Frame of the first visible movement. Used for the acceleration model; times from it are not official.",
   "sprint.chart.vt": "v(t)",
@@ -255,5 +251,9 @@
   "sprint.precisionHint": "±1 frame",
   "sprint.settings": "Settings",
 
-  "unit.ms": "ms"
+  "unit.ms": "ms",
+
+  "sprint.startDistance": "Camera → start",
+  "sprint.startDistanceHint": "Only if you mark the start by ear: the gun's sound reaches the camera late (≈2.9 ms per metre); the time is corrected.",
+  "camera.fixedRequired": "Automatic pose analysis and hurdle detection expect a fixed camera from the side (tripod). If the camera follows the athlete, results will be inaccurate — mark events by hand."
 }
