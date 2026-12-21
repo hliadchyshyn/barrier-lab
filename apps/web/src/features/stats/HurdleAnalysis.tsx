@@ -21,7 +21,7 @@ export function MetricStatus({ label, value, needs }: { label: string; value?: s
       <Text size="sm">{label}</Text>
       {needs.length === 0
         ? <Text size="sm" fw={600} style={{ whiteSpace: 'nowrap' }}>{value ?? t('hurdles.available')}</Text>
-        : <Badge variant="light" color="gray" style={{ flexShrink: 0 }}>{t('hurdles.needs', { what: needs.map(n => t(`hurdles.need.${n}`)).join(', ') })}</Badge>}
+        : <Badge variant="light" color="gray" h="auto" maw="60%" styles={{ label: { whiteSpace: 'normal', textAlign: 'right' } }}>{t('hurdles.needs', { what: needs.map(n => t(`hurdles.need.${n}`)).join(', ') })}</Badge>}
     </Group>
   );
 }

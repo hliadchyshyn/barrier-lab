@@ -1,5 +1,5 @@
 import type { AnalysisEvent, Calibration, CourseSpec, Run } from '../types';
-import { fitAcceleration, type AccelerationFit } from './sprintModel';
+import { fitAcceleration, type AccelerationFit, type PositionTime } from './sprintModel';
 
 export const SPRINT_DISTANCES = [10, 20, 30, 40, 60, 100, 150, 200];
 
@@ -18,6 +18,8 @@ export interface SprintAnalysis {
   speedDrop: number | null;      // % from the best segment to the last one
   fit: AccelerationFit | null;
   fitFrom: 'first-move' | 'start' | null;
+  fitPoints: PositionTime[];     // splits from movement onset that the model was fitted to
+  fitExcluded: number[];         // marks (m) after the speed peak, left out: the model only describes acceleration
   modelOffset: number;           // s from the timing zero to the model's t = 0 (reaction to first movement)
   frameMs: number | null;        // ±1 frame in real milliseconds
 }
@@ -63,7 +65,8 @@ function markEvents(events: AnalysisEvent[]): AnalysisEvent[] {
 
 export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'>): SprintAnalysis {
   const empty: SprintAnalysis = {
-    segments: [], totalTime: null, bestIdx: null, speedDrop: null, fit: null, fitFrom: null, modelOffset: 0,
+    segments: [], totalTime: null, bestIdx: null, speedDrop: null, fit: null, fitFrom: null, fitPoints: [], fitExcluded: [],
+    modelOffset: 0,
     frameMs: frameMs(run.calibration),
   };
   const course = run.course;
@@ -103,16 +106,35 @@ export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'
   // The model needs movement onset; prefer first movement over the gun (reaction time biases τ)
   let fit: AccelerationFit | null = null;
   let fitFrom: SprintAnalysis['fitFrom'] = null;
+  let fitPoints: PositionTime[] = [];
+  let fitExcluded: number[] = [];
   let modelOffset = 0;
   const onsetT = firstMove ? firstMove.videoTime : start ? gunTime(start, run.calibration) : null;
   if (!flying && onsetT !== null) {
+    const all = marks.map(e => ({ t: (e.videoTime - onsetT) * scale, x: course.marks[e.markIndex!] }));
+    const peakX = accelerationEnd(segments);
+    fitPoints = all.filter(p => p.x <= peakX);
+    fitExcluded = all.filter(p => p.x > peakX).map(p => p.x);
     fitFrom = firstMove ? 'first-move' : 'start';
-    fit = fitAcceleration(marks.map(e => ({ t: (e.videoTime - onsetT) * scale, x: course.marks[e.markIndex!] })));
-    if (!fit) fitFrom = null;
+    fit = fitAcceleration(fitPoints);
+    if (!fit) { fitFrom = null; fitPoints = []; fitExcluded = []; }
     else modelOffset = Math.max(0, (onsetT - anchor.t) * scale);
   }
 
-  return { segments, totalTime: last.cumTime, bestIdx, speedDrop, fit, fitFrom, modelOffset, frameMs: frameMs(run.calibration) };
+  return {
+    segments, totalTime: last.cumTime, bestIdx, speedDrop, fit, fitFrom, fitPoints, fitExcluded, modelOffset,
+    frameMs: frameMs(run.calibration),
+  };
+}
+
+/** 1% below the best average speed still counts as the plateau, so ±1 frame noise does not cut a split. */
+const PLATEAU_TOLERANCE = 0.01;
+
+/** Distance (m) where the acceleration ends: the last segment still at top speed; later ones decelerate. */
+export function accelerationEnd(segments: SprintSegment[]): number {
+  const top = Math.max(...segments.map(s => s.speed));
+  const last = segments.reduce((i, s, j) => (s.speed >= top * (1 - PLATEAU_TOLERANCE) ? j : i), 0);
+  return segments[last].to;
 }
 
 /**

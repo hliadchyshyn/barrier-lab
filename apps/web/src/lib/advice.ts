@@ -16,10 +16,12 @@ export type RunMetrics = Partial<Record<MetricKey, number>>;
 /**
  * A published reference for one metric, shown next to the athlete's value without a verdict: these are elite
  * numbers, not a target, so they never raise advice (thresholds are the coach's rules).
+ * `population` and `note` are i18n keys under advice.elite.pop.* and advice.elite.note.*.
  */
 export interface EliteRef {
   id: string; kind: AnalysisKind; metric: MetricKey; ref: { mean: number; sd: number }; source: string;
-  minFps: number; // real frames per second, so that ±1 frame stays within the reference SD
+  population: string; note?: string;
+  minFps: number; // real frames per second, so that ±1 frame stays within the reference SD; 0 = any
   applies: (run: Run) => boolean;
 }
 
@@ -27,20 +29,47 @@ const mean = (xs: (number | undefined)[]) => {
   const v = xs.filter((x): x is number => x !== undefined && Number.isFinite(x));
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined;
 };
-const hurdleHeight = (run: Run) => (run.course ?? DISCIPLINE_PRESETS[run.discipline]?.course)?.hurdleHeight;
-const near = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) < 0.005;
+const near = (a: number | undefined, b: number, tol = 0.005) => a !== undefined && Math.abs(a - b) < tol;
+/** Senior hurdle geometry: 60 m H shares the 110 m H / 100 m H height and spacing, and so does a custom course. */
+const hurdleGeometry = (run: Run, height: number, spacing: number) => {
+  const c = run.course ?? DISCIPLINE_PRESETS[run.discipline]?.course;
+  return near(c?.hurdleHeight, height) && typeof c?.spacing === 'number' && near(c.spacing, spacing, 0.01);
+};
+const shot = (run: Run, massKg: number) => near(run.shot?.massKg, massKg, 0.01);
 
-const HANLEY_2021 = 'Hanley B. et al. (2021) Biomechanics of World-Class Men and Women Hurdlers. Front. Sports Act. Living 3:704308 — finalists, World Championships 2017';
+const HANLEY_2021 = 'Hanley B. et al. (2021) Biomechanics of World-Class Men and Women Hurdlers. Front. Sports Act. Living 3:704308';
+// shortcut: shot put numbers are copied from the team's research notes; the PDFs refused automated download (403).
+// Check against the originals when someone has them open.
+const SCHAA_2010 = 'Schaa W. (2010) Biomechanical Analysis of the Shot Put at the 2009 IAAF World Championships. New Studies in Athletics 25:3/4';
+const IDN = 'Normative kinematic parameters for Indonesian shot put athletes (glide). Jurnal Pendidikan Jasmani dan Olahraga';
+
+const hurdleRef = (id: string, mean: number, height: number, spacing: number, population: string, note: string): EliteRef => ({
+  id, kind: 'hurdles', metric: 'clearanceTime', ref: { mean, sd: 0.02 }, source: HANLEY_2021, population, note, minFps: 60,
+  applies: r => hurdleGeometry(r, height, spacing),
+});
+
+type ShotRow = [MetricKey, number, number];
+const shotRefs = (id: string, massKg: number, rows: ShotRow[], source: string, population: string,
+  extra: (r: Run) => boolean = () => true, note?: string): EliteRef[] =>
+  rows.map(([metric, m, sd]) => ({
+    id: `${id}-${metric}`, kind: 'shotput', metric, ref: { mean: m, sd }, source, population, note, minFps: 0,
+    applies: r => shot(r, massKg) && extra(r),
+  }));
 
 export const ELITE_REFS: EliteRef[] = [
-  { id: 'clearance-110mh', kind: 'hurdles', metric: 'clearanceTime', ref: { mean: 0.33, sd: 0.02 }, source: HANLEY_2021, minFps: 60,
-    applies: r => r.discipline === '110m-hurdles' && near(hurdleHeight(r), 1.067) },
-  { id: 'clearance-100mh', kind: 'hurdles', metric: 'clearanceTime', ref: { mean: 0.28, sd: 0.02 }, source: HANLEY_2021, minFps: 60,
-    applies: r => r.discipline === '100m-hurdles' && near(hurdleHeight(r), 0.838) },
+  hurdleRef('clearance-men', 0.33, 1.067, 9.14, 'wc17Men', 'h6'),
+  hurdleRef('clearance-women', 0.28, 0.838, 8.5, 'wc17Women', 'h5'),
+  ...shotRefs('wc09-men', 7.26, [['v0', 13.83, 0.24], ['releaseAngle', 36.0, 2.8], ['releaseHeight', 2.23, 0.15]], SCHAA_2010, 'wc09Men'),
+  // The report prints women's release height as "22.00 ± 0.10 m"; 2.00 m is meant.
+  ...shotRefs('wc09-women', 4, [['v0', 13.3, 0.22], ['releaseAngle', 36.8, 1.6], ['releaseHeight', 2.0, 0.1]], SCHAA_2010, 'wc09Women'),
+  ...shotRefs('idn-men', 7.26, [['v0', 11.84, 0.76], ['releaseAngle', 36.8, 3.2], ['releaseHeight', 2.08, 0.12]], IDN, 'idnMen',
+    r => r.shot?.technique === 'glide', 'national'),
+  ...shotRefs('idn-women', 4, [['v0', 9.92, 0.68], ['releaseAngle', 38.4, 2.9], ['releaseHeight', 1.94, 0.1]], IDN, 'idnWomen',
+    r => r.shot?.technique === 'glide', 'national'),
 ];
 
 export interface EliteComparison {
-  id: string; metric: MetricKey; ref: { mean: number; sd: number }; source: string;
+  id: string; metric: MetricKey; ref: { mean: number; sd: number }; source: string; population: string; note?: string;
   value?: number;    // the athlete's; absent when not measured or the video is too slow
   needsFps?: number; // set when the real frame rate is below what the reference needs
 }
@@ -51,7 +80,7 @@ export function eliteComparisons(run: Run, metrics: RunMetrics): EliteComparison
   const ms = frameMs(run.calibration);
   const realFps = ms ? 1000 / ms : 0;
   return ELITE_REFS.filter(e => e.kind === kind && e.applies(run)).map(e => {
-    const base = { id: e.id, metric: e.metric, ref: e.ref, source: e.source };
+    const base = { id: e.id, metric: e.metric, ref: e.ref, source: e.source, population: e.population, note: e.note };
     return realFps + 1e-6 < e.minFps ? { ...base, needsFps: e.minFps } : { ...base, value: metrics[e.metric] };
   });
 }
