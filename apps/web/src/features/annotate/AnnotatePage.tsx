@@ -226,12 +226,13 @@ export function AnnotatePage() {
 
   return (
     <Stack gap="xs" pb={ACTION_BAR_HEIGHT + 24}>
-      <Group justify="space-between" wrap="nowrap" gap="xs">
-        <Stack gap={0} style={{ minWidth: 0 }}>
-          <Title order={4} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{run.name}</Title>
+      {/* Name gets its own row when name + actions don't fit (phones), one row otherwise */}
+      <Group justify="space-between" gap="xs">
+        <Stack gap={0} style={{ minWidth: 0, flex: '1 1 220px' }}>
+          <Title order={4} lineClamp={2} style={{ overflowWrap: 'anywhere' }}>{run.name}</Title>
           <Text size="xs" c={STATUS_COLOR[status]}>{t(`annotate.saveStatus.${status}`)}</Text>
         </Stack>
-        <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+        <Group gap={6} wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
           {pose.videoFrames.length > 0 && !editPose && (
             <ActionIcon size={40} variant="default" aria-label={t(showPoints ? 'pose.hidePoints' : 'pose.showPoints')} aria-pressed={!showPoints}
               onClick={toggleShowPoints}>
