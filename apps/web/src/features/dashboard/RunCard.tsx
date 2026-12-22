@@ -42,7 +42,7 @@ export function RunCard({ run, onDelete }: Props) {
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item leftSection={<IconVideo size={14} />} onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.annotate')}</Menu.Item>
-              {run.kind !== 'shotput' && (
+              {run.kind !== 'shotput' && run.kind !== 'sprint' && (
                 <Menu.Item leftSection={<IconChartLine size={14} />} onClick={() => navigate(`/analytics/${run.id}`)}>{t('stats.analytics')}</Menu.Item>
               )}
               <Menu.Divider />

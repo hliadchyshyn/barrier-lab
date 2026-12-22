@@ -42,7 +42,7 @@ export function StatsPage() {
         <Title order={2}>{run.name}</Title>
         <Group gap="xs" wrap="nowrap" data-print-hide>
           <Button size="sm" leftSection={<IconVideo size={16} />} onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.annotate')}</Button>
-          {!isShot && (
+          {!isShot && !isSprint && (
             <Button variant="default" size="sm" leftSection={<IconChartLine size={16} />} onClick={() => navigate(`/analytics/${run.id}`)}>
               {t('stats.analytics')}
             </Button>
