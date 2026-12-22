@@ -15,6 +15,7 @@ import { slotShortLabel } from '../annotate/SlotChips';
 import { slotsFor } from '../../lib/eventSlots';
 import { Kinogram, type KinogramFrame } from '../stats/Kinogram';
 import { MetricStatus, type Need } from '../stats/HurdleAnalysis';
+import { MetricList, type MetricItem } from '../stats/MetricList';
 import { FixedCameraNotice } from '../../components/FixedCameraNotice';
 
 const f = (v: number | null | undefined, d = 2) => (v === undefined || v === null ? '—' : v.toFixed(d));
@@ -107,34 +108,33 @@ function PoseMetrics({ run, pose }: { run: Run; pose: ReturnType<typeof useCache
   const ms = (v?: number) => (v === undefined ? '—' : `${Math.round(v)} ${t('unit.ms')}`);
   const chainNeeds: Need[] = [...posed(marking(pp, rel)), ...(pose && realFps < MIN_CHAIN_FPS ? ['fps60' as const] : [])];
   const speedUnit = ` ${t('stats.speed')}`;
+  const item = (id: string, needs: Need[], value?: string, unavailable?: MetricItem['unavailable']): MetricItem =>
+    ({ id, label: t(`shot.m.${id}`), info: t(`shot.info.${id}`), needs, value, unavailable });
 
   return (
-    <Paper withBorder p="sm" radius="md">
-      <Stack gap={6}>
-        <Text fw={600}>{t('shot.poseTitle')}</Text>
-        <MetricStatus label={t('shot.m.handPath')} needs={path !== null ? [] : scaled(posed(marking(pp, rel)))} value={withUnit(path, ` ${t('unit.m')}`)} />
-        <MetricStatus label={t('shot.m.ppRearKnee')} needs={power ? [] : posed(marking(pp))} value={deg(power?.rearKnee)} />
-        <MetricStatus label={t('shot.m.ppTrunk')} needs={power ? [] : posed(marking(pp))} value={deg(power?.trunk)} />
-        <MetricStatus label={t('shot.m.separation')} needs={['rearView']} />
-        <MetricStatus label={t('shot.m.relElbow')} needs={atRelease ? [] : posed(marking(rel))} value={deg(atRelease?.elbow)} />
-        <MetricStatus label={t('shot.m.relElbowHeight')} needs={atRelease ? [] : posed(marking(rel))}
-          value={atRelease ? `${signed(atRelease.elbowHeight, atRelease.elbowHeightUnit === 'm' ? 2 : 0)} ${t(atRelease.elbowHeightUnit === 'm' ? 'unit.m' : 'shot.px')}` : undefined} />
-        <MetricStatus label={t('shot.m.relTrunk')} needs={atRelease ? [] : posed(marking(rel))} value={deg(atRelease?.trunk)} />
-        <MetricStatus label={t('shot.m.relFrontKnee')} needs={atRelease ? [] : posed(marking(rel))} value={deg(atRelease?.frontKnee)} />
-        <MetricStatus label={t('shot.m.chain')} needs={chain?.length ? [] : chainNeeds}
-          value={chain?.map(c => `${t(`shot.joint.${c.joint}`)} ${ms(c.msBeforeRelease)}`).join(' → ')} />
-        {[['entry', sp, fo], ['transition', fo, pp], ['singleSupport', pp, ffd], ['doubleSupport', ffd, rel]].map(([key, a, b]) => {
-          const v = pelvis(a as number | undefined, b as number | undefined);
-          return (
-            <MetricStatus key={key as string} label={t('shot.m.pelvisSpeed', { phase: t(`shot.phase.${phaseLabelKey(key as string, run.shot?.technique ?? 'glide')}`) })}
-              needs={v !== null ? [] : scaled(posed(marking(a as number | undefined, b as number | undefined)))} value={withUnit(v, speedUnit)} />
-          );
-        })}
-        {/* TODO: джерело — reference ranges for these angles and the chain timing; shown without a judgement */}
-        <Text size="xs" c="dimmed">{t('shot.poseHint')}</Text>
-        {chain && chain.length > 0 && <Text size="xs" c="dimmed">{t('shot.chainHint', { joints: CHAIN.map(j => t(`shot.joint.${j}`)).join(' → ') })}</Text>}
-      </Stack>
-    </Paper>
+    <Stack gap={4}>
+      <MetricList title={t('shot.poseTitle')} info={t('shot.poseHint')} runId={run.id} items={[
+        item('handPath', path !== null ? [] : scaled(posed(marking(pp, rel))), withUnit(path, ` ${t('unit.m')}`)),
+        item('ppRearKnee', power ? [] : posed(marking(pp)), deg(power?.rearKnee)),
+        item('ppTrunk', power ? [] : posed(marking(pp)), deg(power?.trunk)),
+        item('relElbow', atRelease ? [] : posed(marking(rel)), deg(atRelease?.elbow)),
+        item('relElbowHeight', atRelease ? [] : posed(marking(rel)),
+          atRelease ? `${signed(atRelease.elbowHeight, atRelease.elbowHeightUnit === 'm' ? 2 : 0)} ${t(atRelease.elbowHeightUnit === 'm' ? 'unit.m' : 'shot.px')}` : undefined),
+        item('relTrunk', atRelease ? [] : posed(marking(rel)), deg(atRelease?.trunk)),
+        item('relFrontKnee', atRelease ? [] : posed(marking(rel)), deg(atRelease?.frontKnee)),
+        item('chain', chain?.length ? [] : chainNeeds, chain?.map(c => `${t(`shot.joint.${c.joint}`)} ${ms(c.msBeforeRelease)}`).join(' → ')),
+        ...([['entry', sp, fo], ['transition', fo, pp], ['singleSupport', pp, ffd], ['doubleSupport', ffd, rel]] as const).map(([key, a, b]) => {
+          const v = pelvis(a, b);
+          return {
+            id: `pelvis-${key}`, label: t('shot.m.pelvisSpeed', { phase: t(`shot.phase.${phaseLabelKey(key, run.shot?.technique ?? 'glide')}`) }),
+            info: t('shot.info.pelvisSpeed'), needs: v !== null ? [] : scaled(posed(marking(a, b))), value: withUnit(v, speedUnit),
+          };
+        }),
+        item('separation', ['rearView'], undefined, 'view'),
+      ]} />
+      {/* TODO: джерело — reference ranges for these angles and the chain timing; shown without a judgement */}
+      {chain && chain.length > 0 && <Text size="xs" c="dimmed">{t('shot.chainHint', { joints: CHAIN.map(j => t(`shot.joint.${j}`)).join(' → ') })}</Text>}
+    </Stack>
   );
 }
 

@@ -1,12 +1,13 @@
 import { LineChart } from '@mantine/charts';
-import { SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Stack, Table, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '../../types';
 import { timeScale } from '../../lib/sprint';
 import { trackAt } from '../../lib/panTrack';
 import { groundPositions, speedFromPositions, stepsFromContacts, type StepRow } from '../../lib/sprintSteps';
 import { useCachedPose } from '../annotate/pose/useCachedPose';
-import { MetricStatus, type Need } from '../stats/HurdleAnalysis';
+import { type Need } from '../stats/HurdleAnalysis';
+import { InfoTitle, MetricList, type MetricItem } from '../stats/MetricList';
 import { FixedCameraNotice } from '../../components/FixedCameraNotice';
 import { usePanTrack } from './usePanTrack';
 
@@ -45,29 +46,30 @@ export function SprintSteps({ run }: { run: Run }) {
   const speed = at && pose ? speedFromPositions(groundPositions(pose.frames, pose.size, at), ts, half) : [];
   const t0 = speed[0]?.time ?? 0;
   const ms = ` ${t('stats.speed')}`;
+  const item = (id: string, needs: Need[], value: string): MetricItem =>
+    ({ id, label: t(`steps.m.${id}`), info: t(`steps.info.${id}`), needs, value });
 
   return (
     <Stack gap="sm">
       <Title order={4}>{t('steps.title')}</Title>
       {rect && <FixedCameraNotice textKey={panning ? 'steps.panExperimental' : 'steps.fixedCamera'} />}
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={6}>
-        <MetricStatus label={t('steps.m.length')} needs={lengths ? [] : lengthNeeds} value={`${f(mean(rows.map(x => x.lengthM)))} ${t('unit.m')}`} />
-        <MetricStatus label={t('steps.m.frequency')} needs={hasContacts ? [] : ['contacts']} value={`${f(mean(rows.map(x => x.frequency)))} ${t('steps.perS')}`} />
-        <MetricStatus label={t('steps.m.contact')} needs={rows.some(x => x.contactTime !== undefined) ? [] : ['contacts']} value={`${f(mean(rows.map(x => x.contactTime)), 3)} ${t('unit.s')}`} />
-        <MetricStatus label={t('steps.m.flight')} needs={rows.some(x => x.flightTime !== undefined) ? [] : ['contacts']} value={`${f(mean(rows.map(x => x.flightTime)), 3)} ${t('unit.s')}`} />
-        <MetricStatus label={t('steps.m.asymmetry')} needs={asym !== undefined ? [] : lengthNeeds.length ? lengthNeeds : ['contacts']}
-          value={`${f(asym, 1)} % (${t('event.footL')} ${f(l)} · ${t('event.footR')} ${f(r)} ${t('unit.m')})`} />
-        <MetricStatus label={t('steps.m.speedCurve')} needs={speed.length ? [] : [...calNeeds, ...(pose ? [] : ['pose' as const])]} />
-      </SimpleGrid>
+      <MetricList title={t('steps.metricsTitle')} runId={run.id} items={[
+        item('length', lengths ? [] : lengthNeeds, `${f(mean(rows.map(x => x.lengthM)))} ${t('unit.m')}`),
+        item('frequency', hasContacts ? [] : ['contacts'], `${f(mean(rows.map(x => x.frequency)))} ${t('steps.perS')}`),
+        item('contact', rows.some(x => x.contactTime !== undefined) ? [] : ['contacts'], `${f(mean(rows.map(x => x.contactTime)), 3)} ${t('unit.s')}`),
+        item('flight', rows.some(x => x.flightTime !== undefined) ? [] : ['contacts'], `${f(mean(rows.map(x => x.flightTime)), 3)} ${t('unit.s')}`),
+        item('asymmetry', asym !== undefined ? [] : lengthNeeds.length ? lengthNeeds : ['contacts'],
+          `${f(asym, 1)} % (${t('event.footL')} ${f(l)} · ${t('event.footR')} ${f(r)} ${t('unit.m')})`),
+        item('speedCurve', speed.length ? [] : [...calNeeds, ...(pose ? [] : ['pose' as const])], t('metrics.inChart')),
+      ]} />
 
       {hasContacts && <StepTable rows={rows} />}
 
       {speed.length > 2 && (
         <Stack gap={4}>
-          <Text fw={600}>{t('steps.speedChart')}</Text>
+          <InfoTitle order={5} info={t('steps.speedHint')}>{t('steps.speedChart')}</InfoTitle>
           <LineChart h={200} data={speed.map(p => ({ t: Number(((p.time - t0) * ts).toFixed(2)), [t('stats.speed')]: Number(p.v.toFixed(2)) }))}
             dataKey="t" withDots={false} unit={ms} xAxisLabel={t('unit.s')} series={[{ name: t('stats.speed'), color: 'teal.6' }]} />
-          <Text size="xs" c="dimmed">{t('steps.speedHint')}</Text>
         </Stack>
       )}
     </Stack>

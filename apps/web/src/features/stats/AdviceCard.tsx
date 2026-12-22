@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Anchor, Paper, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Paper, Stack, Text } from '@mantine/core';
+import { InfoTitle } from './MetricList';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '../../types';
@@ -28,7 +29,7 @@ export function AdviceCard({ run }: { run: Run }) {
 
   return (
     <Stack gap="xs">
-      <Title order={4}>{t('advice.title')}</Title>
+      <InfoTitle info={t('advice.hint')}>{t('advice.title')}</InfoTitle>
       {advice.length === 0 && <Text size="sm" c="dimmed">{t('advice.none')}</Text>}
       {advice.map(a => (
         <Paper key={a.id} withBorder p="sm" radius="md">
@@ -36,7 +37,7 @@ export function AdviceCard({ run }: { run: Run }) {
           <Text size="xs" c="dimmed">{t(`advice.metric.${a.metric}`)}: {fmt(a.metric, a.value)} {a.op} {fmt(a.metric, a.threshold)}</Text>
         </Paper>
       ))}
-      <Text size="xs" c="dimmed">{t('advice.hint')} <Anchor component={Link} to="/profile" size="xs">{t('advice.editRules')}</Anchor></Text>
+      <Anchor component={Link} to="/profile" size="xs">{t('advice.editRules')}</Anchor>
       {elite.length > 0 && <EliteBlock items={elite} fmt={fmt} />}
     </Stack>
   );
@@ -47,7 +48,9 @@ function EliteBlock({ items, fmt }: { items: EliteComparison[]; fmt: (m: MetricK
   const groups = [...new Set(items.map(c => c.population))].map(p => items.filter(c => c.population === p));
   return (
     <Stack gap="sm" mt="xs">
-      <Text fw={600} size="sm">{t('advice.elite.title')}</Text>
+      <InfoTitle order={5} info={<>{t('advice.elite.hint')}{items.some(c => c.needsFps) && <><br /><br />{t('advice.elite.fpsHint')}</>}</>}>
+        {t('advice.elite.title')}
+      </InfoTitle>
       {groups.map(g => (
         <Stack key={g[0].population} gap={6}>
           <Text size="sm" fw={500}>{t(`advice.elite.pop.${g[0].population}`)}</Text>
@@ -65,8 +68,6 @@ function EliteBlock({ items, fmt }: { items: EliteComparison[]; fmt: (m: MetricK
           <Text size="xs" c="dimmed">{t('advice.source')}: {g[0].source}</Text>
         </Stack>
       ))}
-      {items.some(c => c.needsFps) && <Text size="xs" c="dimmed">{t('advice.elite.fpsHint')}</Text>}
-      <Text size="xs" c="dimmed">{t('advice.elite.hint')}</Text>
     </Stack>
   );
 }

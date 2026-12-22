@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Button, Group, Paper, SegmentedControl, Stack, Table, Text, Title } from '@mantine/core';
+import { Badge, Button, Group, SegmentedControl, Stack, Table, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '../../types';
 import { computeHurdleMetrics, type HurdleRow } from '../../lib/hurdleMetrics';
@@ -8,6 +8,7 @@ import { frameAtTime } from '../annotate/pose/derive';
 import { useCachedPose } from '../annotate/pose/useCachedPose';
 import { useVideoSource } from '../annotate/useVideoSource';
 import { Kinogram, type KinogramFrame } from './Kinogram';
+import { InfoTitle, MetricList, type MetricItem } from './MetricList';
 
 export type Need = 'marking' | 'course' | 'takeoffs' | 'contacts' | 'calibration' | 'pose' | 'circle' | 'shotTaps' | 'rearView' | 'fps60' | 'panTrack';
 
@@ -77,10 +78,27 @@ export function HurdleAnalysis({ run }: { run: Run }) {
   });
   const hasAngles = angles.some(a => a && a.trunkAtTakeoff !== undefined);
   const strides = between.map(r => r.strides).filter((s): s is number => s !== undefined);
+  const item = (id: string, needs: Need[], value?: string, extra: Partial<MetricItem> = {}): MetricItem =>
+    ({ id, label: t(`hurdles.m.${id}`), info: t(`hurdles.info.${id}`), needs, value, ...extra });
+  const items: MetricItem[] = [
+    item('tdtd', marked ? [] : ['marking'], `${num(mean(between.map(r => r.intervalTime)))} ${t('unit.s')}`),
+    item('speed', between.some(r => r.speed !== undefined) ? [] : marked ? ['course'] : ['marking'], `${num(mean(between.map(r => r.speed)))} ${t('stats.speed')}`),
+    item('toFirst', rows[0]?.intervalTime !== undefined ? [] : ['marking'], `${num(rows[0]?.intervalTime)} ${t('unit.s')} · ≈ ${num(rows[0]?.speed)} ${t('stats.speed')}`),
+    item('clearance', m.hasTakeoffs ? [] : ['takeoffs'], `${num(mean(rows.map(r => r.clearanceTime)))} ${t('unit.s')}`),
+    item('ground', m.hasTakeoffs ? [] : ['takeoffs'], `${num(mean(rows.map(r => r.groundTime)))} ${t('unit.s')}`),
+    item('strides', strides.length ? [] : ['contacts'], rows[0]?.strides !== undefined ? `${rows[0].strides} · ${strides.join('/')}` : strides.join('/')),
+    item('leadLeg', rows.some(r => r.leadLeg) ? [] : ['contacts'], t('hurdles.legChanges', { count: rows.filter(r => r.legChange).length })),
+    item('rhythm', between.filter(r => r.intervalTime !== undefined).length >= 2 ? [] : ['marking'], t('metrics.inAnalytics')),
+    item('angles', hasAngles ? [] : [...(m.hasTakeoffs ? [] : ['takeoffs' as const]), ...(pose ? [] : ['pose' as const])], t('metrics.inTable')),
+    // Hurdle calibration is not built yet: say so instead of asking for something the user cannot do
+    item('strideLength', ['calibration'], undefined, { unavailable: 'soon' }),
+    item('attack', ['calibration'], undefined, { unavailable: 'soon' }),
+    item('comDrop', ['calibration'], undefined, { unavailable: 'soon' }),
+  ];
 
   return (
     <Stack gap="md">
-      <Title order={4}>{t('hurdles.title')}</Title>
+      <InfoTitle info={t('hurdles.tableHint')}>{t('hurdles.title')}</InfoTitle>
 
       <Table.ScrollContainer minWidth={560}>
         <Table striped withTableBorder fz="sm">
@@ -107,33 +125,12 @@ export function HurdleAnalysis({ run }: { run: Run }) {
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
-      <Text size="xs" c="dimmed">{t('hurdles.tableHint')}</Text>
 
-      <Paper withBorder p="sm" radius="md">
-        <Stack gap={6}>
-          <Text size="sm" fw={600}>{t('hurdles.metricsTitle')}</Text>
-          <MetricStatus label={t('hurdles.m.tdtd')} needs={marked ? [] : ['marking']} value={num(mean(between.map(r => r.intervalTime)))} />
-          <MetricStatus label={t('hurdles.m.speed')} needs={between.some(r => r.speed !== undefined) ? [] : marked ? ['course'] : ['marking']}
-            value={`${num(mean(between.map(r => r.speed)))} ${t('stats.speed')}`} />
-          <MetricStatus label={t('hurdles.m.toFirst')} needs={rows[0]?.intervalTime !== undefined ? [] : ['marking']}
-            value={`${num(rows[0]?.intervalTime)} ${t('unit.s')} · ≈ ${num(rows[0]?.speed)} ${t('stats.speed')}`} />
-          <MetricStatus label={t('hurdles.m.clearance')} needs={m.hasTakeoffs ? [] : ['takeoffs']} value={`${num(mean(rows.map(r => r.clearanceTime)))} ${t('unit.s')}`} />
-          <MetricStatus label={t('hurdles.m.ground')} needs={m.hasTakeoffs ? [] : ['takeoffs']} value={`${num(mean(rows.map(r => r.groundTime)))} ${t('unit.s')}`} />
-          <MetricStatus label={t('hurdles.m.strides')} needs={strides.length ? [] : ['contacts']}
-            value={rows[0]?.strides !== undefined ? `${rows[0].strides} · ${strides.join('/')}` : strides.join('/')} />
-          <MetricStatus label={t('hurdles.m.strideLength')} needs={['calibration']} />
-          <MetricStatus label={t('hurdles.m.attack')} needs={['calibration']} />
-          <MetricStatus label={t('hurdles.m.leadLeg')} needs={rows.some(r => r.leadLeg) ? [] : ['contacts']}
-            value={t('hurdles.legChanges', { count: rows.filter(r => r.legChange).length })} />
-          <MetricStatus label={t('hurdles.m.rhythm')} needs={between.filter(r => r.intervalTime !== undefined).length >= 2 ? [] : ['marking']} />
-          <MetricStatus label={t('hurdles.m.angles')} needs={hasAngles ? [] : [...(m.hasTakeoffs ? [] : ['takeoffs' as const]), ...(pose ? [] : ['pose' as const])]} />
-          <MetricStatus label={t('hurdles.m.comDrop')} needs={['calibration']} />
-        </Stack>
-      </Paper>
+      <MetricList title={t('hurdles.metricsTitle')} items={items} runId={run.id} />
 
       {hasAngles && (
         <Stack gap={4}>
-          <Text size="sm" fw={600}>{t('hurdles.anglesTitle')}</Text>
+          <InfoTitle order={5} info={t('hurdles.anglesHint')}>{t('hurdles.anglesTitle')}</InfoTitle>
           <Table striped withTableBorder fz="sm">
             <Table.Thead>
               <Table.Tr>
@@ -152,12 +149,11 @@ export function HurdleAnalysis({ run }: { run: Run }) {
             </Table.Tbody>
           </Table>
           {/* TODO: джерело — reference ranges for these angles; shown without a judgement for now */}
-          <Text size="xs" c="dimmed">{t('hurdles.anglesHint')}</Text>
         </Stack>
       )}
 
       <Stack gap="xs">
-        <Text size="sm" fw={600}>{t('kinogram.title')}</Text>
+        <InfoTitle order={5} info={t('kinogram.info')}>{t('kinogram.title')}</InfoTitle>
         {showKinogram
           ? <KinogramCard run={run} rows={rows} pose={pose} />
           : <Button size="sm" variant="default" w="fit-content" onClick={() => setShowKinogram(true)}>{t('kinogram.build')}</Button>}
