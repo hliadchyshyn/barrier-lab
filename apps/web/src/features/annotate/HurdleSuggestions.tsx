@@ -79,8 +79,8 @@ export function HurdleSuggestions({
             <Button size="xs" onClick={acceptAll} disabled={pendingCount === 0 || hasDuplicates}>
               {t('annotate.suggest.acceptAll', { count: pendingCount })}
             </Button>
-            <ActionIcon size="sm" variant="subtle" color="gray" onClick={onDismiss}>
-              <IconX size={14} />
+            <ActionIcon size="lg" variant="subtle" color="gray" onClick={onDismiss}>
+              <IconX size={16} />
             </ActionIcon>
           </Group>
         </Group>
@@ -127,7 +127,7 @@ export function HurdleSuggestions({
                   label: `H${k + 1}`,
                 }))}
                 size="xs"
-                style={{ width: 72 }}
+                style={{ width: 64 }}
                 disabled={statuses[i] !== 'pending'}
                 styles={{
                   input: isDuplicate ? { borderColor: 'var(--mantine-color-red-6)' } : {},
@@ -143,7 +143,7 @@ export function HurdleSuggestions({
                 step={1 / fps}
                 min={0}
                 size="xs"
-                style={{ width: 90 }}
+                style={{ width: 80 }}
                 rightSection={<Text size="10px" c="dimmed">s</Text>}
                 disabled={statuses[i] !== 'pending'}
               />
@@ -151,12 +151,12 @@ export function HurdleSuggestions({
               <Group gap={4} wrap="nowrap">
                 {/* Seek to suggestion */}
                 <ActionIcon
-                  size="xs"
+                  size="md"
                   variant="subtle"
                   onClick={() => onSeek(time)}
                   title={t('annotate.suggest.seek')}
                 >
-                  <IconTarget size={12} />
+                  <IconTarget size={16} />
                 </ActionIcon>
 
                 {statuses[i] === 'pending' && (
@@ -171,16 +171,16 @@ export function HurdleSuggestions({
                       ← {currentTime.toFixed(2)}s
                     </Button>
                     <ActionIcon
-                      size="xs"
+                      size="md"
                       color="green"
                       variant="light"
                       disabled={isDuplicate}
                       onClick={() => acceptSingle(i)}
                     >
-                      <IconCheck size={12} />
+                      <IconCheck size={16} />
                     </ActionIcon>
-                    <ActionIcon size="xs" color="gray" variant="subtle" onClick={() => setStatus(i, 'skipped')}>
-                      <IconX size={12} />
+                    <ActionIcon size="md" color="gray" variant="subtle" onClick={() => setStatus(i, 'skipped')}>
+                      <IconX size={16} />
                     </ActionIcon>
                   </>
                 )}

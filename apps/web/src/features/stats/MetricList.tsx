@@ -29,7 +29,8 @@ export function InfoTitle({ children, info, order = 4 }: { children: ReactNode; 
       <Title order={order}>{children}</Title>
       <Popover width={300} position="bottom-start" withArrow shadow="md">
         <Popover.Target>
-          <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t('metrics.whatIsThis')}>
+          {/* 44 px tap target; negative margins keep the icon beside the title and the row as tall as the title */}
+          <ActionIcon variant="subtle" color="gray" size={44} m={-10} aria-label={t('metrics.whatIsThis')}>
             <IconInfoCircle size={16} />
           </ActionIcon>
         </Popover.Target>
@@ -42,7 +43,7 @@ export function InfoTitle({ children, info, order = 4 }: { children: ReactNode; 
 function MeasuredRow({ item }: { item: MetricItem }) {
   const [open, setOpen] = useState(false);
   const row = (
-    <Group justify="space-between" wrap="nowrap" gap="xs">
+    <Group justify="space-between" wrap="nowrap" gap="xs" mih={item.info ? 44 : undefined}>
       <Group gap={4} wrap="nowrap">
         <Text size="sm">{item.label}</Text>
         {item.info && <IconChevronDown size={14} style={{ flexShrink: 0, opacity: 0.5, transform: open ? 'rotate(180deg)' : undefined }} />}
@@ -53,7 +54,7 @@ function MeasuredRow({ item }: { item: MetricItem }) {
   if (!item.info) return row;
   return (
     <div>
-      <UnstyledButton w="100%" py={2} onClick={() => setOpen(o => !o)} aria-expanded={open}>{row}</UnstyledButton>
+      <UnstyledButton w="100%" mih={44} onClick={() => setOpen(o => !o)} aria-expanded={open}>{row}</UnstyledButton>
       <Collapse expanded={open}><Text size="xs" c="dimmed" pb={4}>{item.info}</Text></Collapse>
     </div>
   );
@@ -93,7 +94,7 @@ export function MetricList({ title, info, items, runId }: { title: string; info?
               </Group>
             ))}
             {runId && (
-              <Button size="xs" variant="light" w="fit-content" onClick={() => navigate(`/annotate/${runId}`)}>
+              <Button size="sm" variant="light" w="fit-content" onClick={() => navigate(`/annotate/${runId}`)}>
                 {t('metrics.openAnnotate')}
               </Button>
             )}

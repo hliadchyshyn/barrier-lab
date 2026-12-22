@@ -38,7 +38,7 @@ export function RunCard({ run, onDelete }: Props) {
         <div onClick={stop} onKeyDown={stop}>
           <Menu position="bottom-end">
             <Menu.Target>
-              <ActionIcon variant="subtle" aria-label={t('dashboard.runMenu')}><IconDotsVertical size={16} /></ActionIcon>
+              <ActionIcon variant="subtle" size={44} m={-10} aria-label={t('dashboard.runMenu')}><IconDotsVertical size={16} /></ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item leftSection={<IconVideo size={14} />} onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.annotate')}</Menu.Item>
