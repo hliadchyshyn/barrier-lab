@@ -24,10 +24,6 @@ describe('discipline presets', () => {
     expect(c.hurdleHeight).toBe(height);
   });
 
-  it('legacy 60m-hurdles has no geometry (sex unknown), legacy 400m keeps it', () => {
-    expect(resolveCourse({ discipline: '60m-hurdles' })).toBeNull();
-    expect(resolveCourse({ discipline: '400m-hurdles' })?.marks[9]).toBe(360);
-  });
 });
 
 describe('custom course', () => {

@@ -19,6 +19,8 @@ describe('legacy records', () => {
   it('open as hurdles sessions without inventing a course', () => {
     const run = toRun(legacyRow);
     expect(run.kind).toBe('hurdles');
+    expect(run.discipline).toBe('60m-hurdles-men'); // legacy key without sex → men's event
+    expect(toRun({ ...legacyRow, discipline: '400m-hurdles' }).discipline).toBe('400m-hurdles-men');
     expect(run.course).toBeUndefined();
     expect(run.shot).toBeUndefined();
     expect(run.createdAt).toBe(Date.parse('2026-06-01T10:00:00.000Z'));
@@ -36,8 +38,8 @@ describe('legacy records', () => {
     expect(stats.consistency).toBeCloseTo(0.015, 9);
     expect(stats.bestHurdleIndex).toBe(2);
     expect(stats.worstHurdleIndex).toBe(1);
-    // legacy 60 m key has no geometry, so no speeds appear
-    expect(stats.splits.some(s => s.speed !== undefined)).toBe(false);
+    // the legacy 60 m key now means the men's event, whose geometry gives the inter-hurdle speeds
+    expect(stats.splits.find(s => s.label === 'H1→H2')?.speed).toBeCloseTo(9.14 / 1.35, 6);
   });
 });
 

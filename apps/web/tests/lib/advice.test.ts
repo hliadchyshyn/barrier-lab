@@ -28,7 +28,6 @@ describe('advice', () => {
     // 60 m H shares the height and spacing of 110 m H / 100 m H
     expect(eliteComparisons(hurdles('60m-hurdles-men'), { clearanceTime: 0.3 })[0]).toMatchObject({ ref: { mean: 0.33 }, note: 'h6' });
     expect(eliteComparisons(hurdles('60m-hurdles-women'), { clearanceTime: 0.3 })[0].ref.mean).toBe(0.28);
-    expect(eliteComparisons(hurdles('60m-hurdles'), { clearanceTime: 0.3 })).toEqual([]); // legacy: sex and geometry unknown
     expect(eliteComparisons(hurdles('400m-hurdles-men'), { clearanceTime: 0.3 })).toEqual([]);
   });
 

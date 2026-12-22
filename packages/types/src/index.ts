@@ -118,14 +118,12 @@ export interface DisciplinePreset {
   sex?: Sex;
   course?: CourseSpec;        // absent: geometry unknown (custom or ambiguous legacy key)
   heights?: HeightOption[];   // first = senior default
-  legacy?: boolean;           // kept so old records resolve, not offered for new runs
 }
 
 export type Discipline =
   | '60m-hurdles-men' | '60m-hurdles-women'
   | '100m-hurdles' | '110m-hurdles'
   | '400m-hurdles-men' | '400m-hurdles-women'
-  | '60m-hurdles' | '400m-hurdles' // legacy keys (sex unknown)
   | 'custom';
 
 // World Athletics Competition Rules (Technical Rules, Rule 22 table). Youth heights per WA U18/U20 specs.
@@ -141,11 +139,12 @@ export const DISCIPLINE_PRESETS: Record<Discipline, DisciplinePreset> = {
   '110m-hurdles':       { label: '110m Hurdles (men)',   hurdleCount: 10, sex: 'men',   heights: H110,  course: hurdleCourse(110, 10, 13.72, 9.14, 1.067) },
   '400m-hurdles-men':   { label: '400m Hurdles (men)',   hurdleCount: 10, sex: 'men',   heights: H400M, course: hurdleCourse(400, 10, 45, 35, 0.914) },
   '400m-hurdles-women': { label: '400m Hurdles (women)', hurdleCount: 10, sex: 'women', heights: H400W, course: hurdleCourse(400, 10, 45, 35, 0.762) },
-  // Legacy: 400 m spacing is identical for both sexes, so the geometry is still known; 60 m is not.
-  '60m-hurdles':        { label: '60m Hurdles',          hurdleCount: 5,  legacy: true },
-  '400m-hurdles':       { label: '400m Hurdles',         hurdleCount: 10, legacy: true, course: hurdleCourse(400, 10, 45, 35) },
   'custom':             { label: 'Custom',               hurdleCount: 10 },
 };
+
+/** Keys from before the men's/women's split (sex unknown); they now mean the men's events (migration 0006). */
+export const LEGACY_DISCIPLINES: Record<string, Discipline> = { '60m-hurdles': '60m-hurdles-men', '400m-hurdles': '400m-hurdles-men' };
+export const normalizeDiscipline = (d: string): string => LEGACY_DISCIPLINES[d] ?? d;
 
 export interface Run {
   id: string;

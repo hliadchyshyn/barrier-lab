@@ -10,6 +10,7 @@ const legacyRun = {
 describe('run schemas', () => {
   it('accepts a legacy-format run and defaults kind to hurdles', () => {
     const parsed = createRunSchema.parse(legacyRun);
+    expect(createRunSchema.parse({ ...legacyRun, discipline: '60m-hurdles' }).discipline).toBe('60m-hurdles-men');
     expect(parsed.kind).toBe('hurdles');
   });
 
