@@ -1,6 +1,9 @@
 import Dexie, { type Table } from 'dexie';
 import type { AnalysisEvent, Calibration, Run } from '../types';
 
+/** Hand-corrected landmarks: raw frame index → landmark index → normalized point. */
+export type PoseEdits = Record<number, Record<number, { x: number; y: number }>>;
+
 /** Cached pose analysis; large and recomputable, so it never leaves the device. */
 export interface PoseCacheEntry {
   runId: string;
@@ -10,6 +13,7 @@ export interface PoseCacheEntry {
   range?: [number, number]; // analysed video time, s
   size?: { width: number; height: number }; // upright frame size, px
   pick?: { frame: number; pose: number };   // chosen athlete
+  edits?: PoseEdits;                        // landmarks moved by hand
 }
 
 /** Marking not yet confirmed by the server; survives a closed tab and offline use. */

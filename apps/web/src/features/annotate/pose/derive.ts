@@ -3,6 +3,7 @@ import { smoothLandmarks, DEFAULT_CUTOFF_HZ } from '../../../lib/poseFilter';
 import { trackAthlete, type RawPoseFrame } from '../../../lib/athleteTrack';
 import { detectContacts, type ContactEvent } from '../../../lib/contacts';
 import { detectHurdlePhase, type HurdlePhase } from '../angleConfig';
+import type { PoseEdits } from '../../../db/schema';
 
 export interface FrameAnalysis {
   time: number;
@@ -36,11 +37,20 @@ function smoothPhases(frames: FrameAnalysis[]): FrameAnalysis[] {
   });
 }
 
+/** Hand-moved points replace the model's after smoothing, so a corrected frame keeps exactly what the user set. */
+export function applyEdits(series: (Landmark[] | null)[], edits: PoseEdits = {}): (Landmark[] | null)[] {
+  return series.map((lm, i) => {
+    const e = edits[i];
+    if (!lm || !e) return lm;
+    return lm.map((p, j) => (e[j] ? { ...p, x: e[j].x, y: e[j].y, visibility: 1 } : p));
+  });
+}
+
 /** One athlete's smoothed pose, angles and foot contacts from all poses detected in a range of frames. */
-export function derivePoseSeries(raw: RawPoseFrame[], pick: { frame: number; pose: number }, size: FrameSize, cutoffHz = DEFAULT_CUTOFF_HZ): PoseSeries {
+export function derivePoseSeries(raw: RawPoseFrame[], pick: { frame: number; pose: number }, size: FrameSize, cutoffHz = DEFAULT_CUTOFF_HZ, edits?: PoseEdits): PoseSeries {
   const fps = seriesFps(raw.map(f => f.time));
   const tracked = trackAthlete(raw, pick.frame, pick.pose);
-  const smooth = fps > 0 ? smoothLandmarks(tracked, fps, cutoffHz) : tracked;
+  const smooth = applyEdits(fps > 0 ? smoothLandmarks(tracked, fps, cutoffHz) : tracked, edits);
   const frames = smoothPhases(smooth.flatMap((lm, i) => {
     if (!lm) return [];
     const angles = computeAngles(lm, size);

@@ -20,7 +20,7 @@ export function useCachedPose(runId: string | undefined): CachedPose | null {
       const frames = (entry?.frames ?? []) as RawPoseFrame[];
       const pick = entry?.pick ?? defaultPick(frames);
       if (!live || !entry?.size || !pick) return;
-      setPose({ ...derivePoseSeries(frames, pick, entry.size), size: entry.size });
+      setPose({ ...derivePoseSeries(frames, pick, entry.size, undefined, entry.edits), size: entry.size });
     }).catch(() => undefined);
     return () => { live = false; };
   }, [runId]);

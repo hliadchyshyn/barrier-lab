@@ -717,5 +717,11 @@
   "methods.shot.title": "Shot put",
   "methods.shot.body": "Release speed, angle and height come from the shot's positions after release; the 2.135 m circle sets the scale. Distance is ballistic, without air drag. References: 2009 World Championships finalists [10] and Indonesian regional level for the glide [1]. The 2009 numbers are not yet checked against the original report; they agree with the Athens 2004 medallists [2].",
   "methods.elite.title": "Comparison with the elite",
-  "methods.elite.body": "Not a grade but a position on a neutral ±3 SD scale around the sample mean. Shown only when the frame rate can resolve the difference: angles from 60 fps, contact and flight from 120 fps. References: first contact after the blocks [11], maximal speed [6], hurdle clearance [5], shot put [10], [1]."
+  "methods.elite.body": "Not a grade but a position on a neutral ±3 SD scale around the sample mean. Shown only when the frame rate can resolve the difference: angles from 60 fps, contact and flight from 120 fps. References: first contact after the blocks [11], maximal speed [6], hurdle clearance [5], shot put [10], [1].",
+
+  "pose.edit.title": "Edit points",
+  "pose.edit.hint": "Drag a point to the right place. The fix is saved on this device and goes straight into this frame's angles and steps.",
+  "pose.edit.noFrame": "This frame has no pose analysis: go to a frame inside the analysed range.",
+  "pose.edit.reset": "Reset frame",
+  "pose.edit.done": "Done"
 }

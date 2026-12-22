@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { db } from '../../db';
+import { db, type PoseEdits } from '../../db';
 import { DEFAULT_CUTOFF_HZ } from '../../lib/poseFilter';
 import { defaultPick, poseAt, type RawPoseFrame } from '../../lib/athleteTrack';
 import type { FrameSize } from '../../lib/poseMath';
@@ -57,6 +57,7 @@ export function usePose(runId: string | undefined) {
   const [size, setSize] = useState<FrameSize>({ width: 1, height: 1 });
   const [range, setRange] = useState<[number, number] | null>(null);
   const [pick, setPick] = useState<{ frame: number; pose: number } | null>(null);
+  const [edits, setEdits] = useState<PoseEdits>({});
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
   const [progress, setProgress] = useState(0);
@@ -77,6 +78,7 @@ export function usePose(runId: string | undefined) {
       setSize(entry?.size ?? { width: 1, height: 1 });
       setRange(entry?.range ?? null);
       setPick(entry?.pick ?? defaultPick(frames));
+      setEdits(entry?.edits ?? {});
     }).catch(() => undefined);
     return () => { live = false; };
   }, [runId, model]);
@@ -140,6 +142,7 @@ export function usePose(runId: string | undefined) {
       setSize(frameSize);
       setRange([start, end]);
       setPick(defaultPick(frames));
+      setEdits({});
       if (!frames.some(f => f.poses.length)) setError('noPose');
       if (runId) await db.poseCache.put({ runId, modelVersion: cacheKey(model), frames, createdAt: Date.now(), range: [start, end], size: frameSize });
     } catch (e) {
@@ -157,8 +160,8 @@ export function usePose(runId: string | undefined) {
   }, []);
 
   const series = useMemo(
-    () => (pick && raw.length ? derivePoseSeries(raw, pick, size, cutoffHz) : { frames: [], contacts: [], fps: 0 }),
-    [raw, pick, size, cutoffHz],
+    () => (pick && raw.length ? derivePoseSeries(raw, pick, size, cutoffHz, edits) : { frames: [], contacts: [], fps: 0 }),
+    [raw, pick, size, cutoffHz, edits],
   );
 
   /** Picks the athlete under a tap (normalized frame coordinates) on the frame shown at `time`. */
@@ -174,8 +177,36 @@ export function usePose(runId: string | undefined) {
     setPicking(false);
   }, [raw, runId, model]);
 
+  /** Saves a new edit map for this run's analysis on the device (re-analysis replaces the entry and drops it). */
+  const saveEdits = useCallback((next: PoseEdits) => {
+    setEdits(next);
+    if (runId) db.poseCache.update([runId, cacheKey(model)], { edits: next }).catch(() => undefined);
+  }, [runId, model]);
+
+  const rawIndexAt = useCallback((time: number) => {
+    const shown = frameAtTime(raw, time);
+    return shown ? raw.indexOf(shown) : -1;
+  }, [raw]);
+
+  /** Moves one landmark of the frame shown at `time` (normalized frame coordinates). */
+  const moveLandmark = useCallback((time: number, landmark: number, point: { x: number; y: number }) => {
+    const i = rawIndexAt(time);
+    if (i < 0) return;
+    saveEdits({ ...edits, [i]: { ...edits[i], [landmark]: point } });
+  }, [rawIndexAt, edits, saveEdits]);
+
+  const resetFrameEdits = useCallback((time: number) => {
+    const i = rawIndexAt(time);
+    if (i < 0 || !edits[i]) return;
+    const { [i]: _drop, ...rest } = edits;
+    saveEdits(rest);
+  }, [rawIndexAt, edits, saveEdits]);
+
   return {
     model, setModel, cutoffHz, setCutoffHz,
+    moveLandmark, resetFrameEdits,
+    frameEdited: (time: number) => !!edits[rawIndexAt(time)],
+    editedFrames: Object.keys(edits).length,
     analyzeRange, cancelAnalysis,
     isLoadingModel: status === 'loading',
     isAnalyzingVideo: status !== 'idle',
