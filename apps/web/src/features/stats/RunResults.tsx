@@ -1,5 +1,5 @@
 import type { Run } from '../../types';
-import { computeStats } from '../../lib/compute';
+import { computeStats, markPersonalBests } from '../../lib/compute';
 import { SplitTable } from './SplitTable';
 import { VelocityChart } from './VelocityChart';
 import { ConsistencyCard } from './ConsistencyCard';
@@ -14,7 +14,7 @@ export function RunResults({ run, others = [] }: { run: Run; others?: Run[] }) {
   const stats = computeStats(run);
   // Personal best: splits faster than in any other run of the same discipline
   const historic = others.filter(r => r.id !== run.id && r.discipline === run.discipline).flatMap(r => computeStats(r).splits);
-  const splits = stats.splits.map(s => ({ ...s, isPB: !historic.some(h => h.label === s.label && h.duration <= s.duration) }));
+  const splits = markPersonalBests(stats.splits, historic);
   return (
     <>
       <ConsistencyCard stats={stats} />

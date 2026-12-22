@@ -7,6 +7,14 @@ export function splitLabel(label: string, start: string, finish: string): string
   return label.replace(/^Start(?=→)/, start).replace(/(?<=→)Finish$/, finish);
 }
 
+/** A split is a personal best only when the same split exists in other runs and this one is faster than all of them. */
+export function markPersonalBests(splits: SplitStat[], historic: SplitStat[]): SplitStat[] {
+  return splits.map(s => {
+    const same = historic.filter(h => h.label === s.label);
+    return { ...s, isPB: same.length > 0 && same.every(h => s.duration < h.duration) };
+  });
+}
+
 export function formatTime(seconds: number): string {
   if (seconds < 60) return seconds.toFixed(2);
   const m = Math.floor(seconds / 60);
