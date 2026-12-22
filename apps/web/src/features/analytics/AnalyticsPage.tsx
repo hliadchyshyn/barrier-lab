@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { Navigate, useParams, useNavigate } from 'react-router-dom';
-import { Stack, Title, Group, Button, Alert } from '@mantine/core';
+import { Stack, Title, Group, Button, Alert, Center, Loader } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
 import { computeStats } from '../../lib/compute';
@@ -14,9 +15,11 @@ export function AnalyticsPage() {
   const { runId } = useParams<{ runId: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { runs } = useRunsStore();
+  const { runs, loaded, loadAll } = useRunsStore();
   const run = runs.find(r => r.id === runId);
+  useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
 
+  if (!loaded) return <Center p="xl"><Loader /></Center>;
   if (!run) return <div>{t('common.notFound')}</div>;
   // Rhythm, fatigue and the hurdle heatmap are hurdle-only; sprint and shot put show everything on the results page
   if (run.kind === 'sprint' || run.kind === 'shotput') return <Navigate to={`/stats/${run.id}`} replace />;
