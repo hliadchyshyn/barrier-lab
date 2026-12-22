@@ -1,6 +1,7 @@
 import { Table, Badge } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { SplitStat } from '../../types';
+import { splitLabel } from '../../lib/compute';
 
 interface Props {
   splits: SplitStat[];
@@ -27,7 +28,7 @@ export function SplitTable({ splits, bestHurdleIndex, worstHurdleIndex }: Props)
           const isWorst = s.isInterHurdle && hNum === worstHurdleIndex;
           return (
             <Table.Tr key={s.label}>
-              <Table.Td>{s.label}</Table.Td>
+              <Table.Td>{splitLabel(s.label, t('event.start'), t('event.finish'))}</Table.Td>
               <Table.Td>{s.duration.toFixed(3)}</Table.Td>
               <Table.Td>{s.speed !== undefined ? s.speed.toFixed(2) : '—'}</Table.Td>
               <Table.Td>

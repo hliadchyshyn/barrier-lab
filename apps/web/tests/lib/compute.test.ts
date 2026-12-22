@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeStats, computeDelta, formatTime, stdDev } from '../../src/lib/compute';
+import { computeStats, computeDelta, formatTime, splitLabel, stdDev } from '../../src/lib/compute';
 import type { HurdleEvent, Run } from '../../src/types';
 
 const events: HurdleEvent[] = [
@@ -93,5 +93,14 @@ describe('stdDev', () => {
   });
   it('returns 0 for single value', () => {
     expect(stdDev([5])).toBe(0);
+  });
+});
+
+describe('splitLabel', () => {
+  it('shows the start and finish ends in the UI language and leaves hurdle names alone', () => {
+    expect(splitLabel('Start→H1', 'Старт', 'Фініш')).toBe('Старт→H1');
+    expect(splitLabel('H5→Finish', 'Старт', 'Фініш')).toBe('H5→Фініш');
+    expect(splitLabel('Start→Finish', 'Старт', 'Фініш')).toBe('Старт→Фініш');
+    expect(splitLabel('H1→H2', 'Старт', 'Фініш')).toBe('H1→H2');
   });
 });

@@ -138,7 +138,7 @@ export function AdminPage() {
                       <ActionIcon
                         variant="subtle"
                         disabled={u.id === currentUser?.id}
-                        aria-label="User actions"
+                        aria-label={t('admin.userActions')}
                       >
                         <IconDotsVertical size={16} />
                       </ActionIcon>

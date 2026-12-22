@@ -2,6 +2,11 @@ import type { Run, HurdleEvent, RunStats, SplitStat, SplitDelta } from '../types
 import { resolveCourse } from './course';
 import { timeScale } from './sprint';
 
+/** Split labels are data keys ("Start→H1", "H5→Finish"): show their start and finish ends in the UI language. */
+export function splitLabel(label: string, start: string, finish: string): string {
+  return label.replace(/^Start(?=→)/, start).replace(/(?<=→)Finish$/, finish);
+}
+
 export function formatTime(seconds: number): string {
   if (seconds < 60) return seconds.toFixed(2);
   const m = Math.floor(seconds / 60);

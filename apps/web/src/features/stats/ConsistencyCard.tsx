@@ -11,7 +11,7 @@ export function ConsistencyCard({ stats }: Props) {
     <SimpleGrid cols={{ base: 2, sm: 4 }}>
       {[
         { label: t('stats.totalTime'),   value: stats.totalTime     != null ? formatTime(stats.totalTime) : '—' },
-        { label: t('stats.consistency'), value: stats.consistency   != null ? `${stats.consistency.toFixed(3)}s` : '—' },
+        { label: t('stats.consistency'), value: stats.consistency   != null ? `${stats.consistency.toFixed(3)} ${t('unit.s')}` : '—' },
         { label: t('stats.bestHurdle'),  value: stats.bestHurdleIndex  != null ? `H${stats.bestHurdleIndex}`  : '—' },
         { label: t('stats.worstHurdle'), value: stats.worstHurdleIndex != null ? `H${stats.worstHurdleIndex}` : '—' },
       ].map(({ label, value }) => (

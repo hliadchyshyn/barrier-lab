@@ -15,7 +15,8 @@ describe('SplitTable', () => {
         <SplitTable splits={splits} bestHurdleIndex={null} worstHurdleIndex={null} />
       </MantineProvider>
     );
-    expect(screen.getByText('Start→H1')).toBeInTheDocument();
+    // the start end is translated (i18n is not initialised here, so the key shows)
+    expect(screen.getByText('event.start→H1')).toBeInTheDocument();
     expect(screen.getByText('2.750')).toBeInTheDocument();
   });
 });

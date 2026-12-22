@@ -121,9 +121,9 @@ function FvSection({ fv, checks, args }: { fv: FvProfile; checks: string[]; args
         </Alert>
       )}
       <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">
-        <Tile label="F0" value={`${fv.f0.toFixed(2)} N/kg`} hint={range('f0')} />
+        <Tile label="F0" value={`${fv.f0.toFixed(2)} ${t('unit.nPerKg')}`} hint={range('f0')} />
         <Tile label="V0" value={`${fv.v0.toFixed(2)} ${t('stats.speed')}`} hint={range('v0')} />
-        <Tile label="Pmax" value={`${fv.pmax.toFixed(1)} W/kg`} hint={range('pmax')} />
+        <Tile label="Pmax" value={`${fv.pmax.toFixed(1)} ${t('unit.wPerKg')}`} hint={range('pmax')} />
         <Tile label={t('sprint.fv.sfv')} value={fv.sfv.toFixed(3)} />
         <Tile label="RFmax" value={`${fv.rfMax.toFixed(1)} %`} hint={range('rfMax')} />
         <Tile label="DRF" value={`${fv.drf.toFixed(2)} %·s/m`} hint={range('drf')} />
