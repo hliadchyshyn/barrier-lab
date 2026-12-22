@@ -1,6 +1,6 @@
 import { computeAngles, computeKinematics, type FrameSize, type Kinematics, type Landmark, type PoseAngles } from '../../../lib/poseMath';
 import { smoothLandmarks, DEFAULT_CUTOFF_HZ } from '../../../lib/poseFilter';
-import { trackAthlete, type RawPoseFrame } from '../../../lib/athleteTrack';
+import { trackAthlete, type AthletePick, type RawPoseFrame } from '../../../lib/athleteTrack';
 import { detectContacts, type ContactEvent } from '../../../lib/contacts';
 import { detectHurdlePhase, type HurdlePhase } from '../angleConfig';
 import type { PoseEdits } from '../../../db/schema';
@@ -47,9 +47,9 @@ export function applyEdits(series: (Landmark[] | null)[], edits: PoseEdits = {})
 }
 
 /** One athlete's smoothed pose, angles and foot contacts from all poses detected in a range of frames. */
-export function derivePoseSeries(raw: RawPoseFrame[], pick: { frame: number; pose: number }, size: FrameSize, cutoffHz = DEFAULT_CUTOFF_HZ, edits?: PoseEdits): PoseSeries {
+export function derivePoseSeries(raw: RawPoseFrame[], picks: AthletePick[], size: FrameSize, cutoffHz = DEFAULT_CUTOFF_HZ, edits?: PoseEdits): PoseSeries {
   const fps = seriesFps(raw.map(f => f.time));
-  const tracked = trackAthlete(raw, pick.frame, pick.pose);
+  const tracked = trackAthlete(raw, picks);
   const smooth = applyEdits(fps > 0 ? smoothLandmarks(tracked, fps, cutoffHz) : tracked, edits);
   const frames = smoothPhases(smooth.flatMap((lm, i) => {
     if (!lm) return [];
