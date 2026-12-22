@@ -62,7 +62,7 @@ export function HurdleSuggestions({
   const hasDuplicates = Object.values(numCounts).some(c => c > 1);
 
   return (
-    <Paper withBorder p="sm" radius="md" bg="dark.7">
+    <Paper withBorder p="sm" radius="md">
       <Stack gap="xs">
         <Group justify="space-between" wrap="nowrap">
           <Group gap="xs">

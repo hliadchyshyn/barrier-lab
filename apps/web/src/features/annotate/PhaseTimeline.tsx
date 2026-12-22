@@ -96,7 +96,7 @@ export function PhaseBar({ legend, segments, duration, currentTime, onSeek }: {
         ))}
       </Group>
       <div ref={barRef} onClick={handleClick}
-        style={{ position: 'relative', height: 22, borderRadius: 4, overflow: 'hidden', cursor: 'pointer', background: '#2c2e33' }}>
+        style={{ position: 'relative', height: 22, borderRadius: 4, overflow: 'hidden', cursor: 'pointer', background: 'var(--mantine-color-gray-light)' }}>
         {segments.map((seg, i) => (
           <Tooltip key={i} label={seg.label} position="top" withArrow>
             <div style={{
@@ -107,7 +107,7 @@ export function PhaseBar({ legend, segments, duration, currentTime, onSeek }: {
         ))}
         <div style={{
           position: 'absolute', left: `${pct(currentTime)}%`, top: 0, bottom: 0, width: 2,
-          background: 'white', opacity: 0.8, pointerEvents: 'none',
+          background: 'var(--mantine-color-text)', opacity: 0.8, pointerEvents: 'none',
         }} />
       </div>
     </div>

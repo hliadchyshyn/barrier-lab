@@ -33,7 +33,7 @@ export function EventTimeline({ events, duration, currentTime, onSeek, selectedE
   const eventLabel = (e: HurdleEvent) => slotShortLabel(e, t, marks);
 
   return (
-    <Box pos="relative" h={32} bg="gray.1" style={{ borderRadius: 4, overflow: 'visible' }}>
+    <Box pos="relative" h={32} bg="var(--mantine-color-gray-light)" style={{ borderRadius: 4, overflow: 'visible' }}>
       <Box pos="absolute" top={0} bottom={0} w={2} bg="orange"
         style={{ left: `${pct}%`, zIndex: 1 }} />
 

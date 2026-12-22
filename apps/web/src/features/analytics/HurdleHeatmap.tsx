@@ -4,10 +4,11 @@ import type { SplitStat } from '../../types';
 
 interface Props { splits: SplitStat[] }
 
+// Dark enough at both ends for white text (≥ 4.5:1): green rgb(0,130,55) to red rgb(200,0,55)
 function interpolateColor(ratio: number): string {
-  const r = Math.round(ratio * 220);
-  const g = Math.round((1 - ratio) * 200);
-  return `rgb(${r},${g},60)`;
+  const r = Math.round(ratio * 200);
+  const g = Math.round((1 - ratio) * 130);
+  return `rgb(${r},${g},55)`;
 }
 
 export function HurdleHeatmap({ splits }: Props) {
@@ -35,9 +36,9 @@ export function HurdleHeatmap({ splits }: Props) {
         })}
       </Group>
       <Group gap="xs">
-        <Box w={12} h={12} style={{ background: 'rgb(0,200,60)', borderRadius: 2 }} />
+        <Box w={12} h={12} style={{ background: interpolateColor(0), borderRadius: 2 }} />
         <Text size="xs">{t('analytics.heatmap.fast')}</Text>
-        <Box w={12} h={12} style={{ background: 'rgb(220,0,60)', borderRadius: 2 }} />
+        <Box w={12} h={12} style={{ background: interpolateColor(1), borderRadius: 2 }} />
         <Text size="xs">{t('analytics.heatmap.slow')}</Text>
       </Group>
     </Stack>
