@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Affix, Button, Stack, Title, Text, Modal, TextInput, Group, FileButton, SegmentedControl } from '@mantine/core';
+import { ActionIcon, Affix, Box, Button, Stack, Title, Text, Modal, TextInput, Group, FileButton, SegmentedControl } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { BOTTOM_NAV_HEIGHT } from '../../components/Layout';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -70,11 +71,13 @@ export function DashboardPage() {
         <RunCard key={run.id} run={run} onDelete={() => deleteRun(run.id)} />
       ))}
 
-      {/* Phone: floating button above the bottom tabs */}
+      {/* Phone: round "+" above the bottom tabs; the spacer keeps the last card's menu clear of it */}
+      <Box hiddenFrom="sm" h={56} />
       <Affix position={{ bottom: `calc(${BOTTOM_NAV_HEIGHT + 16}px + env(safe-area-inset-bottom))`, right: 16 }} hiddenFrom="sm">
-        <Button size="lg" radius="xl" onClick={() => setModalOpen(true)} style={{ boxShadow: 'var(--mantine-shadow-md)' }}>
-          {t('dashboard.newRun')}
-        </Button>
+        <ActionIcon size={56} radius="xl" variant="filled" onClick={() => setModalOpen(true)} aria-label={t('dashboard.newRun')}
+          style={{ boxShadow: 'var(--mantine-shadow-md)' }}>
+          <IconPlus size={28} />
+        </ActionIcon>
       </Affix>
 
       <Modal opened={modalOpen} onClose={() => setModalOpen(false)} title={t('dashboard.modalTitle')}>
