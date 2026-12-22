@@ -81,7 +81,7 @@ export function AdminPage() {
             <CopyButton value={resetUrl}>
               {({ copied, copy }) => (
                 <Tooltip label={copied ? t('admin.copied') : t('admin.copy')}>
-                  <ActionIcon onClick={copy} variant="light" size="sm" color={copied ? 'teal' : 'blue'}>
+                  <ActionIcon onClick={copy} variant="light" size="lg" aria-label={t('admin.copy')} color={copied ? 'teal' : 'blue'}>
                     {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
                   </ActionIcon>
                 </Tooltip>
@@ -138,7 +138,7 @@ export function AdminPage() {
                       <ActionIcon
                         variant="subtle"
                         disabled={u.id === currentUser?.id}
-                        aria-label="User actions"
+                        aria-label={t('admin.userActions')}
                       >
                         <IconDotsVertical size={16} />
                       </ActionIcon>

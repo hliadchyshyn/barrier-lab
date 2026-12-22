@@ -37,7 +37,7 @@ export function AdviceCard({ run }: { run: Run }) {
           <Text size="xs" c="dimmed">{t(`advice.metric.${a.metric}`)}: {fmt(a.metric, a.value)} {a.op} {fmt(a.metric, a.threshold)}</Text>
         </Paper>
       ))}
-      <Anchor component={Link} to="/profile" size="xs">{t('advice.editRules')}</Anchor>
+      <Anchor component={Link} to="/profile" size="sm" py={10} w="fit-content">{t('advice.editRules')}</Anchor>
       {elite.length > 0 && <EliteBlock items={elite} fmt={fmt} />}
     </Stack>
   );

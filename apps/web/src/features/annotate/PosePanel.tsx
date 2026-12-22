@@ -59,7 +59,7 @@ export function PosePanel({ pose, videoReady, duration, currentTime, range, onRa
             <Text size="xs" c="dimmed">
               {pose.isLoadingModel ? t('annotate.loadingModel') : `${t('annotate.analyzingVideo')} ${Math.round(pose.analysisProgress * 100)}%`}
             </Text>
-            <ActionIcon size="sm" variant="subtle" color="red" onClick={pose.cancelAnalysis} aria-label={t('common.cancel')}>
+            <ActionIcon size="lg" variant="subtle" color="red" onClick={pose.cancelAnalysis} aria-label={t('common.cancel')}>
               <IconX size={14} />
             </ActionIcon>
           </Group>

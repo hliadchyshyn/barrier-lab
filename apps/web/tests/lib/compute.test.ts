@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeStats, computeDelta, formatTime, stdDev } from '../../src/lib/compute';
+import { computeStats, computeDelta, formatTime, markPersonalBests, splitLabel, stdDev } from '../../src/lib/compute';
 import type { HurdleEvent, Run } from '../../src/types';
 
 const events: HurdleEvent[] = [
@@ -93,5 +93,26 @@ describe('stdDev', () => {
   });
   it('returns 0 for single value', () => {
     expect(stdDev([5])).toBe(0);
+  });
+});
+
+describe('splitLabel', () => {
+  it('shows the start and finish ends in the UI language and leaves hurdle names alone', () => {
+    expect(splitLabel('Start→H1', 'Старт', 'Фініш')).toBe('Старт→H1');
+    expect(splitLabel('H5→Finish', 'Старт', 'Фініш')).toBe('H5→Фініш');
+    expect(splitLabel('Start→Finish', 'Старт', 'Фініш')).toBe('Старт→Фініш');
+    expect(splitLabel('H1→H2', 'Старт', 'Фініш')).toBe('H1→H2');
+  });
+});
+
+describe('markPersonalBests', () => {
+  const split = (label: string, duration: number) => ({ label, duration, isInterHurdle: true });
+  it('marks a split only when it beats the same split in other runs', () => {
+    const marked = markPersonalBests([split('H1→H2', 1.05), split('H2→H3', 1.1), split('H3→H4', 1.2)],
+      [split('H1→H2', 1.08), split('H2→H3', 1.1)]);
+    expect(marked.map(s => s.isPB)).toEqual([true, false, false]); // tie is not a PB; H3→H4 has nothing to beat
+  });
+  it('marks nothing on the first run of a discipline', () => {
+    expect(markPersonalBests([split('H1→H2', 1.05)], []).some(s => s.isPB)).toBe(false);
   });
 });
