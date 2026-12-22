@@ -271,7 +271,7 @@ export function AnnotatePage() {
             cal={shotCal ?? {}} onClear={shotTaps.clear} timeScale={1 / slowMo}
             releaseTime={events.find(e => e.type === 'sp-release')?.videoTime} />
         )}
-        {pose.videoFrames.length > 0 && !shotput && (
+        {pose.videoFrames.length > 0 && !shotput && !sprint && (
           <PhaseTimeline frames={pose.videoFrames} duration={duration} currentTime={currentTime} onSeek={seek} />
         )}
         <Box mt={4}>
