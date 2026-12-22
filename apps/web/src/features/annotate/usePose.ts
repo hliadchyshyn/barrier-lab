@@ -85,10 +85,17 @@ export function usePose(runId: string | undefined) {
 
   useEffect(() => () => workerRef.current?.terminate(), []);
 
+  const workerModelRef = useRef<PoseModel | null>(null);
   const worker = useCallback(() => {
+    // The MediaPipe wasm loader sets globalThis.ModuleFactory once per worker: a new model needs a fresh worker.
+    if (workerModelRef.current !== model) {
+      workerRef.current?.terminate();
+      workerRef.current = null;
+      workerModelRef.current = model;
+    }
     workerRef.current ??= new Worker(new URL('./pose/poseWorker.ts', import.meta.url), { type: 'module' });
     return workerRef.current;
-  }, []);
+  }, [model]);
 
   /** Runs the worker until done; `send` starts it, frames are collected as they arrive. */
   const runWorker = useCallback((start: WorkerIn | null, onFrame: (f: RawPoseFrame) => void, onMeta: (m: Extract<WorkerOut, { type: 'meta' }>) => void) =>
