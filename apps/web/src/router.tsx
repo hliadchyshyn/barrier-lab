@@ -15,6 +15,7 @@ const TrendsPage    = lazy(() => import('./features/trends/TrendsPage').then(m =
 const ComparePage   = lazy(() => import('./features/compare/ComparePage').then(m => ({ default: m.ComparePage })));
 const AdminPage     = lazy(() => import('./features/admin/AdminPage').then(m => ({ default: m.AdminPage })));
 const SharedRunPage = lazy(() => import('./features/share/SharedRunPage').then(m => ({ default: m.SharedRunPage })));
+const MethodsPage   = lazy(() => import('./features/methods/MethodsPage').then(m => ({ default: m.MethodsPage })));
 const ProfilePage   = lazy(() => import('./features/profile/ProfilePage').then(m => ({ default: m.ProfilePage })));
 
 export const router = createBrowserRouter([
@@ -34,6 +35,7 @@ export const router = createBrowserRouter([
         { path: '/trends',           element: <TrendsPage /> },
         { path: '/compare',          element: <ComparePage /> },
         { path: '/profile',          element: <ProfilePage /> },
+        { path: '/methods',          element: <MethodsPage /> },
         { path: '/admin',            element: <AdminGuard><AdminPage /></AdminGuard> },
       ],
     }],

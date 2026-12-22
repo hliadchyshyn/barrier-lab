@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Stack, Title, Group, Button, Textarea, Modal, Center, Loader, Text } from '@mantine/core';
-import { IconShare } from '@tabler/icons-react';
+import { Stack, Title, Group, Button, Textarea, Modal, Center, Loader, Text, Menu, ActionIcon } from '@mantine/core';
+import { IconChartLine, IconDots, IconRuler2, IconShare, IconVideo } from '@tabler/icons-react';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
@@ -9,7 +9,7 @@ import { EditCourseModal } from '../course/EditCourseModal';
 import { EditSprintModal } from '../sprint/EditSprintModal';
 import { EditShotModal } from '../shotput/EditShotModal';
 import { RunResults } from './RunResults';
-import { ExportMenu } from './ExportMenu';
+import { ExportItems } from './ExportMenu';
 import { ShareModal } from '../share/ShareModal';
 import { AdviceCard } from './AdviceCard';
 import { CommentsCard } from '../share/CommentsCard';
@@ -40,12 +40,24 @@ export function StatsPage() {
     <Stack>
       <Stack gap="xs">
         <Title order={2}>{run.name}</Title>
-        <Group gap="xs" wrap="wrap" data-print-hide>
-          <Button variant="outline" size="sm" onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.reAnnotate')}</Button>
-          {!isShot && <Button variant="outline" size="sm" onClick={() => navigate(`/analytics/${run.id}`)}>{t('stats.deepAnalytics')}</Button>}
-          <Button variant="outline" size="sm" onClick={() => setCourseOpen(true)}>{settingsLabel}</Button>
-          <ExportMenu run={run} />
-          <Button variant="outline" size="sm" leftSection={<IconShare size={16} />} onClick={() => setShareOpen(true)}>{t('share.button')}</Button>
+        <Group gap="xs" wrap="nowrap" data-print-hide>
+          <Button size="sm" leftSection={<IconVideo size={16} />} onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.annotate')}</Button>
+          {!isShot && !isSprint && (
+            <Button variant="default" size="sm" leftSection={<IconChartLine size={16} />} onClick={() => navigate(`/analytics/${run.id}`)}>
+              {t('stats.analytics')}
+            </Button>
+          )}
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="default" size={36} aria-label={t('stats.more')}><IconDots size={18} /></ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<IconRuler2 size={14} />} onClick={() => setCourseOpen(true)}>{settingsLabel}</Menu.Item>
+              <Menu.Item leftSection={<IconShare size={14} />} onClick={() => setShareOpen(true)}>{t('share.button')}</Menu.Item>
+              <Menu.Divider />
+              <ExportItems run={run} />
+            </Menu.Dropdown>
+          </Menu>
         </Group>
         <Text data-print-only size="sm" c="dimmed">{run.date} · Barrier Lab</Text>
       </Stack>

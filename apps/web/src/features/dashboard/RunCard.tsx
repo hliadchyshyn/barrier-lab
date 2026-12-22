@@ -1,5 +1,6 @@
 import { Card, Text, Badge, Group, ActionIcon, Menu } from '@mantine/core';
-import { IconDotsVertical, IconTrash, IconChartBar, IconVideo, IconChartLine } from '@tabler/icons-react';
+import type { KeyboardEvent, SyntheticEvent } from 'react';
+import { IconDotsVertical, IconTrash, IconVideo, IconChartLine } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { computeStats, formatTime } from '../../lib/compute';
@@ -24,26 +25,31 @@ export function RunCard({ run, onDelete }: Props) {
     : run.discipline === 'custom' && run.course ? `${run.course.distance} ${t('unit.m')} · ${run.course.hurdleCount}H`
     : t(`discipline.${run.discipline}`, { defaultValue: run.discipline });
 
+  const open = () => navigate(`/stats/${run.id}`);
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  // The menu renders in a portal, but React still bubbles its clicks through here: keep them off the card
+  const stop = (e: SyntheticEvent) => e.stopPropagation();
+
   return (
-    <Card shadow="sm" radius="md" withBorder>
-      <Group justify="space-between" mb="xs">
+    <Card shadow="sm" radius="md" withBorder role="link" tabIndex={0} aria-label={t('dashboard.openStats', { name: run.name })}
+      onClick={open} onKeyDown={onKey} style={{ cursor: 'pointer' }}>
+      <Group justify="space-between" mb="xs" wrap="nowrap">
         <Text fw={600}>{run.name}</Text>
-        <Menu>
-          <Menu.Target>
-            <ActionIcon variant="subtle"><IconDotsVertical size={16} /></ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item leftSection={<IconVideo size={14} />}
-              onClick={() => navigate(`/annotate/${run.id}`)}>Annotate</Menu.Item>
-            <Menu.Item leftSection={<IconChartBar size={14} />}
-              onClick={() => navigate(`/stats/${run.id}`)}>Stats</Menu.Item>
-            <Menu.Item leftSection={<IconChartLine size={14} />}
-              onClick={() => navigate(`/analytics/${run.id}`)}>Analytics</Menu.Item>
-            <Menu.Divider />
-            <Menu.Item color="red" leftSection={<IconTrash size={14} />}
-              onClick={onDelete}>Delete</Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+        <div onClick={stop} onKeyDown={stop}>
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="subtle" aria-label={t('dashboard.runMenu')}><IconDotsVertical size={16} /></ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<IconVideo size={14} />} onClick={() => navigate(`/annotate/${run.id}`)}>{t('stats.annotate')}</Menu.Item>
+              {run.kind !== 'shotput' && run.kind !== 'sprint' && (
+                <Menu.Item leftSection={<IconChartLine size={14} />} onClick={() => navigate(`/analytics/${run.id}`)}>{t('stats.analytics')}</Menu.Item>
+              )}
+              <Menu.Divider />
+              <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={onDelete}>{t('common.delete')}</Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </div>
       </Group>
       <Group gap="xs">
         <Badge variant="light" tt="none">{badge}</Badge>

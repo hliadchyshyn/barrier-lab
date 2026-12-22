@@ -16,8 +16,8 @@ export interface CourseChoice {
 }
 
 const USER_PREFIX = 'user:';
-const STANDARD_KEYS = (Object.keys(DISCIPLINE_PRESETS) as Discipline[])
-  .filter(k => !DISCIPLINE_PRESETS[k].legacy && k !== 'custom');
+const STANDARD_KEYS: Discipline[] = (Object.keys(DISCIPLINE_PRESETS) as Discipline[])
+  .filter(k => k !== 'custom');
 
 function initialState(discipline: Discipline, course?: CourseSpec | null) {
   const preset = DISCIPLINE_PRESETS[discipline];

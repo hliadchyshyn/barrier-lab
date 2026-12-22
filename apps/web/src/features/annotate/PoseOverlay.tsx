@@ -132,7 +132,7 @@ function StatusBadge({ status, value }: { status: BadgeStatus; value: number }) 
   const { t } = useTranslation();
   const key = status === 'ok' ? 'pose.badge.ok' : status === 'low' ? 'pose.badge.low' : 'pose.badge.high';
   return (
-    <Badge size="xs" color={BADGE_COLOR[status]}>
+    <Badge size="xs" color={BADGE_COLOR[status]} h="auto" styles={{ label: { whiteSpace: 'normal', textAlign: 'center' } }}>
       {value.toFixed(1)}° {t(key)}
     </Badge>
   );

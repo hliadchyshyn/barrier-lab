@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENT_TYPES, METRICS, type EventType } from '@barrier-lab/types';
+import { EVENT_TYPES, METRICS, normalizeDiscipline, type EventType } from '@barrier-lab/types';
 
 // Every object is strict: unknown fields are rejected, not silently stored in jsonb.
 export const courseSchema = z.strictObject({
@@ -60,7 +60,7 @@ export const createRunSchema = z.strictObject({
   id:          z.string().uuid(),
   name:        z.string().min(1),
   kind:        kindSchema.default('hurdles'),
-  discipline:  z.string().min(1),
+  discipline:  z.string().min(1).transform(normalizeDiscipline),
   date:        z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   hurdleCount: z.number().int().min(0).max(15),
   course:      courseSchema.optional(),
@@ -79,7 +79,7 @@ export const updateRunSchema = z.strictObject({
   seasonId:    z.string().uuid().nullable().optional(),
   name:        z.string().min(1).optional(),
   kind:        kindSchema.optional(),
-  discipline:  z.string().min(1).optional(),
+  discipline:  z.string().min(1).transform(normalizeDiscipline).optional(),
   hurdleCount: z.number().int().min(0).max(15).optional(),
   course:      courseSchema.nullable().optional(),
   calibration: calibrationSchema.nullable().optional(),

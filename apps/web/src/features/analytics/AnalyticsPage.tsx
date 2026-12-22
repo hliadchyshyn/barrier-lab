@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { Navigate, useParams, useNavigate } from 'react-router-dom';
 import { Stack, Title, Group, Button, Alert } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
@@ -18,6 +18,8 @@ export function AnalyticsPage() {
   const run = runs.find(r => r.id === runId);
 
   if (!run) return <div>{t('common.notFound')}</div>;
+  // Rhythm, fatigue and the hurdle heatmap are hurdle-only; sprint and shot put show everything on the results page
+  if (run.kind === 'sprint' || run.kind === 'shotput') return <Navigate to={`/stats/${run.id}`} replace />;
 
   const stats    = computeStats(run);
   const analysis = computeAnalytics(stats);

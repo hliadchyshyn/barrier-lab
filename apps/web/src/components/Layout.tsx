@@ -1,6 +1,6 @@
 import { AppShell, Group, Text, Avatar, Menu, Button, Divider, Box, Center, Loader, UnstyledButton, SegmentedControl } from '@mantine/core';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { IconHome, IconArrowsLeftRight, IconTrendingUp, IconLogout, IconShield, IconHeart, IconUser } from '@tabler/icons-react';
+import { IconHome, IconArrowsLeftRight, IconTrendingUp, IconLogout, IconShield, IconHeart, IconUser, IconBook } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../store/auth';
 import i18n from '../i18n';
@@ -110,6 +110,7 @@ export function Layout() {
     { label: t('nav.runs'),    path: '/',        icon: <IconHome size={18} /> },
     { label: t('nav.trends'),  path: '/trends',  icon: <IconTrendingUp size={18} /> },
     { label: t('nav.compare'), path: '/compare', icon: <IconArrowsLeftRight size={18} /> },
+    { label: t('nav.methods'), path: '/methods', icon: <IconBook size={18} /> },
     ...(isAdmin ? [{ label: t('nav.admin'), path: '/admin', icon: <IconShield size={18} /> } as NavItem] : []),
     { label: t('nav.donate'), href: 'https://send.monobank.ua/chaZmHXiy', icon: <IconHeart size={18} />, color: 'pink' },
   ];

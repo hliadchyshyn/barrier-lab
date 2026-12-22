@@ -42,10 +42,10 @@ const hurdleGeometry = (run: Run, height: number, spacing: number) => {
 const shot = (run: Run, massKg: number) => near(run.shot?.massKg, massKg, 0.01);
 
 const HANLEY_2021 = 'Hanley B. et al. (2021) Biomechanics of World-Class Men and Women Hurdlers. Front. Sports Act. Living 3:704308';
-// shortcut: shot put numbers are copied from the team's research notes; the PDFs refused automated download (403).
-// Check against the originals when someone has them open.
+// shortcut: WC09 numbers are from the team's research notes, not checked against the report (the PDF refused download).
+// Plausible against Ariel et al. ISBS 2005 (Athens 2004 top 3: 13.60–13.95 m/s, 33–41°, 2.31–2.55 m); check when the report is at hand.
 const SCHAA_2010 = 'Schaa W. (2010) Biomechanical Analysis of the Shot Put at the 2009 IAAF World Championships. New Studies in Athletics 25:3/4';
-const IDN = 'Normative kinematic parameters for Indonesian shot put athletes (glide). Jurnal Pendidikan Jasmani dan Olahraga';
+const IDN = 'Ardiansyah A. et al. (2026) Kinematic Profile of the Sideways Shot Put Technique: Baseline Data for Indonesian Athletes. Jurnal Pendidikan Jasmani dan Olahraga 11(1):32–42, Table 2';
 
 const hurdleRef = (id: string, mean: number, height: number, spacing: number, population: string, note: string): EliteRef => ({
   id, kind: 'hurdles', metric: 'clearanceTime', ref: { mean, sd: 0.02 }, source: HANLEY_2021, population, note, minFps: 60,
@@ -61,9 +61,7 @@ const shotRefs = (id: string, massKg: number, rows: ShotRow[], source: string, p
   }));
 
 const WALKER_2021 = 'Walker J. et al. (2021) Kinematic factors associated with start performance in World-class male sprinters. Table 2 (accepted manuscript, eprints.glos.ac.uk/9874)';
-// shortcut: copied from the team's research notes; the journal and PMC refused automated download. Check against
-// Mattes et al. 2021 Table 2–3 when someone has the paper open.
-const MATTES_2021 = 'Mattes K., Wolff S., Alizadeh S. (2021) Kinematic Stride Characteristics of Maximal Sprint Running of Elite Sprinters. J Hum Kinet 77:15–24';
+const MATTES_2021 = 'Mattes K., Wolff S., Alizadeh S. (2021) Kinematic Stride Characteristics of Maximal Sprint Running of Elite Sprinters. J Hum Kinet 77:15–24, Tables 3 and 5';
 
 type Row = [MetricKey, number, number, number]; // metric, mean, sd, minFps
 const sprintRefs = (id: string, rows: Row[], source: string, population: string, note: string,

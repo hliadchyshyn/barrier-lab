@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ActionIcon, Alert, Box, Button, Center, Group, Loader, Stack, Switch, Text, Title } from '@mantine/core';
-import { IconAdjustmentsHorizontal, IconTools } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconHandFinger, IconTools } from '@tabler/icons-react';
 import { useRunsStore } from '../../store/runs';
 import { useVideoSource } from './useVideoSource';
 import { stepFrameTime } from '../../lib/frameTiming';
@@ -12,7 +12,10 @@ import { VideoPlayer } from './VideoPlayer';
 import { addPoint, EMPTY_DRAWINGS, ToolBar, ToolLayer, type Drawings, type Tool } from './VideoTools';
 import { EventTimeline } from './EventTimeline';
 import { PickLayer, PoseCanvas } from './PoseOverlay';
+import { PoseEditLayer } from './PoseEditLayer';
 import { PhaseTimeline } from './PhaseTimeline';
+import { SprintPhaseBar } from '../sprint/SprintPhases';
+import { analyzeSprint } from '../../lib/sprint';
 import { HurdleSuggestions } from './HurdleSuggestions';
 import { usePose, frameAtTime } from './usePose';
 import { detectHurdlesFromFrames } from './hurdleDetection';
@@ -99,6 +102,7 @@ export function AnnotatePage() {
   const frameData = frameAtTime(pose.videoFrames, currentTime, pose.fps);
   const [poseRange, setPoseRange] = useState<[number, number] | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [editPose, setEditPose] = useState(false);
   const [tool, setTool] = useState<Tool | null>(null);
   const [drawings, setDrawings] = useState<Drawings>(EMPTY_DRAWINGS);
 
@@ -223,8 +227,14 @@ export function AnnotatePage() {
           <Text size="xs" c={STATUS_COLOR[status]}>{t(`annotate.saveStatus.${status}`)}</Text>
         </Stack>
         <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+          {pose.videoFrames.length > 0 && (
+            <ActionIcon size={40} variant={editPose ? 'filled' : 'default'} aria-label={t('pose.edit.title')} aria-pressed={editPose}
+              onClick={() => { videoElRef.current?.pause(); setEditPose(o => !o); setToolsOpen(false); setTool(null); }}>
+              <IconHandFinger size={20} />
+            </ActionIcon>
+          )}
           <ActionIcon size={40} variant={toolsOpen ? 'filled' : 'default'} aria-label={t('tools.title')} aria-pressed={toolsOpen}
-            onClick={() => { setToolsOpen(o => !o); setTool(null); shotTaps.setMode(null); assist.close(); }}>
+            onClick={() => { setToolsOpen(o => !o); setTool(null); setEditPose(false); shotTaps.setMode(null); assist.close(); }}>
             <IconTools size={20} />
           </ActionIcon>
           <ActionIcon size={40} variant="default" onClick={() => setSheetOpen(true)} aria-label={t('annotate.sheet.title')}>
@@ -251,6 +261,8 @@ export function AnnotatePage() {
               <PoseCanvas allLandmarks={frameAtTime(pose.rawFrames, currentTime)?.poses ?? null} selectedPoseIdx={-1} videoRef={videoElRef} />
               <PickLayer videoRef={videoElRef} label={t('pose.tapAthlete')} onPick={p => pose.pickAt(currentTime, p)} />
             </>
+          ) : frameData && editPose ? (
+            <PoseEditLayer videoRef={videoElRef} landmarks={frameData.landmarks} onMove={(i, p) => pose.moveLandmark(currentTime, i, p)} />
           ) : frameData && (
             <PoseCanvas allLandmarks={[frameData.landmarks]} selectedPoseIdx={0} videoRef={videoElRef} />
           )}
@@ -260,6 +272,17 @@ export function AnnotatePage() {
           {toolsOpen && <ToolLayer videoRef={videoElRef} tool={tool} drawings={drawings} onTap={p => tool && setDrawings(d => addPoint(d, tool, p))} />}
           </>}
         />
+        {editPose && (
+          <Group gap="xs" wrap="nowrap" justify="space-between" py={4}>
+            <Text size="xs" c="dimmed">{t(frameData ? 'pose.edit.hint' : 'pose.edit.noFrame')}</Text>
+            <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+              {pose.frameEdited(currentTime) && (
+                <Button size="compact-sm" variant="default" onClick={() => pose.resetFrameEdits(currentTime)}>{t('pose.edit.reset')}</Button>
+              )}
+              <Button size="compact-sm" onClick={() => setEditPose(false)}>{t('pose.edit.done')}</Button>
+            </Group>
+          </Group>
+        )}
         {toolsOpen && (
           <ToolBar tool={tool} onTool={setTool} drawings={drawings} onClear={() => setDrawings(EMPTY_DRAWINGS)}
             onStopwatchStart={() => setDrawings(d => ({ ...d, stopwatchFrom: now() }))}
@@ -271,7 +294,10 @@ export function AnnotatePage() {
             cal={shotCal ?? {}} onClear={shotTaps.clear} timeScale={1 / slowMo}
             releaseTime={events.find(e => e.type === 'sp-release')?.videoTime} />
         )}
-        {pose.videoFrames.length > 0 && !shotput && (
+        {sprint && run?.course && (
+          <SprintPhaseBar run={{ ...run, events }} analysis={analyzeSprint({ ...run, events })} duration={duration} currentTime={currentTime} onSeek={seek} />
+        )}
+        {pose.videoFrames.length > 0 && !shotput && !sprint && (
           <PhaseTimeline frames={pose.videoFrames} duration={duration} currentTime={currentTime} onSeek={seek} />
         )}
         <Box mt={4}>

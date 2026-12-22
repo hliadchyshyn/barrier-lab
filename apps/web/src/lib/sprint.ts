@@ -22,7 +22,8 @@ export interface SprintAnalysis {
   fitExcluded: number[];         // marks (m) after the speed peak, left out: the model only describes acceleration
   modelOffset: number;           // s from the timing zero to the model's t = 0 (reaction to first movement)
   onset: number | null;          // video s of movement onset (first movement, else the gun); null for a flying start
-  topWindow: { from: number; to: number } | null; // video s of the segments at ≥ 95% of the best speed
+  topWindow: { from: number; to: number } | null; // video s of the segments at ≥ 95% of the best speed; null while still accelerating
+  zero: number | null;           // video s of the timing zero (segment cumTime counts from here)
   frameMs: number | null;        // ±1 frame in real milliseconds
 }
 
@@ -68,7 +69,7 @@ function markEvents(events: AnalysisEvent[]): AnalysisEvent[] {
 export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'>): SprintAnalysis {
   const empty: SprintAnalysis = {
     segments: [], totalTime: null, bestIdx: null, speedDrop: null, fit: null, fitFrom: null, fitPoints: [], fitExcluded: [],
-    modelOffset: 0, onset: null, topWindow: null,
+    modelOffset: 0, onset: null, topWindow: null, zero: null,
     frameMs: frameMs(run.calibration),
   };
   const course = run.course;
@@ -125,11 +126,13 @@ export function analyzeSprint(run: Pick<Run, 'events' | 'course' | 'calibration'
 
   const top = segments.filter(s => s.speed >= segments[bestIdx].speed * TOP_SPEED);
   const video = (cum: number) => anchor.t + cum / scale;
-  const topWindow = { from: video(top[0].cumTime - top[0].time), to: video(top[top.length - 1].cumTime) };
+  // From a standing start, one fast last split only means the athlete was still speeding up; a flying start is at speed by design
+  const reached = flying || top.length > 1 || top[top.length - 1] !== last;
+  const topWindow = reached ? { from: video(top[0].cumTime - top[0].time), to: video(top[top.length - 1].cumTime) } : null;
 
   return {
     segments, totalTime: last.cumTime, bestIdx, speedDrop, fit, fitFrom, fitPoints, fitExcluded, modelOffset,
-    onset: flying ? null : onsetT, topWindow, frameMs: frameMs(run.calibration),
+    onset: flying ? null : onsetT, topWindow, zero: anchor.t, frameMs: frameMs(run.calibration),
   };
 }
 

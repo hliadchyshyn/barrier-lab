@@ -9,6 +9,7 @@ import {
 } from '../../lib/sprintModel';
 import { FvChart, SpeedCurveChart } from './SprintCharts';
 import { SprintSteps } from './SprintSteps';
+import { SprintPhases } from './SprintPhases';
 
 const NUM = { fontVariantNumeric: 'tabular-nums' } as const;
 const kmh = (ms: number) => ms * 3.6;
@@ -150,6 +151,7 @@ export function SprintStats({ run }: { run: Run }) {
       </SimpleGrid>
       <SpeedCurveChart analysis={a} />
       <SegmentsTable a={a} />
+      <SprintPhases run={run} analysis={a} />
       <ModelSection run={run} a={a} />
       <SprintSteps run={run} />
     </Stack>
