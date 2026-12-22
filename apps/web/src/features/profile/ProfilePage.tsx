@@ -1,5 +1,5 @@
 import { Avatar, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
-import { IconHeart, IconLogout, IconShield } from '@tabler/icons-react';
+import { IconBook, IconHeart, IconLogout, IconShield } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/auth';
@@ -28,6 +28,9 @@ export function ProfilePage() {
         <LangSwitch />
       </Group>
       <AdviceRulesEditor />
+      <Button variant="light" size="md" leftSection={<IconBook size={18} />} onClick={() => navigate('/methods')}>
+        {t('nav.methods')}
+      </Button>
       {user?.role === 'admin' && (
         <Button variant="light" size="md" leftSection={<IconShield size={18} />} onClick={() => navigate('/admin')}>
           {t('nav.admin')}

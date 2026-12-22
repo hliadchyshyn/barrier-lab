@@ -699,5 +699,25 @@
   "sprint.phase.flight": "flight",
   "sprint.phase.trunk": "trunk",
   "sprint.phase.noMax": "Top speed is not on the video: the athlete was still accelerating in the last split. Record a longer run or add more marks.",
-  "sprint.phase.approx": "A boundary between marks is estimated linearly: add a 10 m mark for an exact one."
+  "sprint.phase.approx": "A boundary between marks is estimated linearly: add a 10 m mark for an exact one.",
+
+  "nav.methods": "Methods and sources",
+  "methods.intro": "How the app computes its numbers and which studies it relies on. Numbers in brackets refer to the list below.",
+  "methods.refs": "References",
+  "methods.video.title": "Video and time",
+  "methods.video.body": "All times come from video frames, so precision is ±1 frame (±33 ms at 30 fps, ±8 ms at 120 fps). Slow-motion video is converted to real time by its slow-motion factor. A start marked by sound has the sound's travel time to the camera removed (distance / 343 m/s).",
+  "methods.pose.title": "Pose analysis",
+  "methods.pose.body": "Joint positions come from the MediaPipe BlazePose model [3], run on the device; the video is not uploaded anywhere. Angles are measured in the image plane (2D), in pixels. Joints: inner angle, 180° = straight limb; the hip goes past 180° when the thigh is behind the trunk line. Segments: from vertical, + forward. Leg angles are taken only for the leg nearer the camera: the far one is mostly guessed by the model.",
+  "methods.hurdles.title": "Hurdles",
+  "methods.hurdles.body": "Splits run between landings after the hurdles. Clearance time: take-off to landing; ground time: landing to the next take-off. Rhythm, fatigue and consistency are in the run's analytics. The clearance-time reference is chosen by hurdle height and spacing [5].",
+  "methods.sprint.title": "Sprint: splits and steps",
+  "methods.sprint.body": "Split speed is the split length divided by the time between marks. Marks are set by hand, from cones or from the body position. Steps come from foot contacts: frequency, contact and flight need time only; step length also needs 4 cones to map the frame to metres, with a fixed camera.",
+  "methods.sprintPhases.title": "Sprint: phases",
+  "methods.sprintPhases.body": "Reaction: gun to first movement [7]. Initial acceleration: to 10 m [4]. Transition: 10 m to top speed [4]. Maximal speed: splits no slower than 95% of the best. Deceleration: after the peak [7]. Boundaries come from the splits; one between marks is estimated linearly.",
+  "methods.fv.title": "Acceleration and force-velocity profile",
+  "methods.fv.body": "Splits from the first movement are fitted with v(t) = vmax·(1 − e^(−t/τ)) [9]; splits after the speed peak are left out. The profile is not shown with fewer than 4 splits, R² < 0.95 or τ outside 0.6–2.0 s. From body mass, height and wind it gives F0, V0, Pmax, RFmax and DRF including air resistance [9]; usual ranges are from [8].",
+  "methods.shot.title": "Shot put",
+  "methods.shot.body": "Release speed, angle and height come from the shot's positions after release; the 2.135 m circle sets the scale. Distance is ballistic, without air drag. References: 2009 World Championships finalists [10] and Indonesian regional level for the glide [1]. The 2009 numbers are not yet checked against the original report; they agree with the Athens 2004 medallists [2].",
+  "methods.elite.title": "Comparison with the elite",
+  "methods.elite.body": "Not a grade but a position on a neutral ±3 SD scale around the sample mean. Shown only when the frame rate can resolve the difference: angles from 60 fps, contact and flight from 120 fps. References: first contact after the blocks [11], maximal speed [6], hurdle clearance [5], shot put [10], [1]."
 }
