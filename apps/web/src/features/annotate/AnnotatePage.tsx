@@ -13,6 +13,8 @@ import { addPoint, EMPTY_DRAWINGS, ToolBar, ToolLayer, type Drawings, type Tool 
 import { EventTimeline } from './EventTimeline';
 import { PickLayer, PoseCanvas } from './PoseOverlay';
 import { PhaseTimeline } from './PhaseTimeline';
+import { SprintPhaseBar } from '../sprint/SprintPhases';
+import { analyzeSprint } from '../../lib/sprint';
 import { HurdleSuggestions } from './HurdleSuggestions';
 import { usePose, frameAtTime } from './usePose';
 import { detectHurdlesFromFrames } from './hurdleDetection';
@@ -270,6 +272,9 @@ export function AnnotatePage() {
           <ShotPanel mode={shotTaps.mode} onMode={m => { shotTaps.setMode(m); if (m) { setToolsOpen(false); setTool(null); } }}
             cal={shotCal ?? {}} onClear={shotTaps.clear} timeScale={1 / slowMo}
             releaseTime={events.find(e => e.type === 'sp-release')?.videoTime} />
+        )}
+        {sprint && run?.course && (
+          <SprintPhaseBar run={{ ...run, events }} analysis={analyzeSprint({ ...run, events })} duration={duration} currentTime={currentTime} onSeek={seek} />
         )}
         {pose.videoFrames.length > 0 && !shotput && !sprint && (
           <PhaseTimeline frames={pose.videoFrames} duration={duration} currentTime={currentTime} onSeek={seek} />

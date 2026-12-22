@@ -621,7 +621,7 @@
   "advice.elite.pop.wi18Men": "2018 World Indoor 60 m finalists, men, n = 8",
   "advice.elite.pop.gerMen": "German elite sprinters, 30 m flying (10.6 ± 0.4 m/s), men, n = 26",
   "advice.elite.note.firstContact": "Block starts only. The first contact is the first touchdown within 1 s of first movement. Trunk and shank from the horizontal in the running direction (upright trunk = 90°). Leg angles are taken only when the stance leg is nearer the camera.",
-  "advice.elite.note.maxVelocity": "Steps on segments at ≥ 95% of the best speed. Joints: inner angle, 180° = straight limb. The ankle is measured to the tip of the foot, so it can differ from marker data by a few degrees. Numbers from the team's notes, not yet checked against the paper.",
+  "advice.elite.note.maxVelocity": "Steps on segments at ≥ 95% of the best speed. Joints: inner angle, 180° = straight limb. The ankle is measured to the tip of the foot, so it can differ from marker data by a few degrees.",
 
   "common.delete": "Delete",
   "dashboard.openStats": "Open results: {{name}}",
@@ -679,5 +679,25 @@
   "shot.info.relFrontKnee": "Knee angle of the front (blocking) leg at release: 180° = straight leg.",
   "shot.info.chain": "When the pelvis, shoulder, elbow and hand reach top speed, in milliseconds before release. Usually in turn, pelvis to hand.",
   "shot.info.pelvisSpeed": "Average pelvis speed in this phase of the put.",
-  "shot.info.separation": "Angle between the shoulder line and the hip line in the power position."
+  "shot.info.separation": "Angle between the shoulder line and the hip line in the power position.",
+
+  "sprint.phase.title": "Run phases",
+  "sprint.phase.info": "Phases from scientific sprint models: reaction and start; initial acceleration 0–10 m (Delecluse et al., 1995); transition to top speed; maximal speed — splits no slower than 95% of the best; deceleration after the peak (Mero et al., 1992). Boundaries come from your splits, so denser marks give more precise phases.",
+  "sprint.phase.reaction": "Reaction",
+  "sprint.phase.initial": "Initial acceleration",
+  "sprint.phase.transition": "Transition",
+  "sprint.phase.maxVelocity": "Maximal speed",
+  "sprint.phase.deceleration": "Deceleration",
+  "sprint.phase.desc.reaction": "From the gun to the first movement.",
+  "sprint.phase.desc.initial": "From the first movement to 10 m: short steps, strong forward lean, long contacts.",
+  "sprint.phase.desc.transition": "From 10 m to top speed: the trunk rises, steps get longer and quicker.",
+  "sprint.phase.desc.maxVelocity": "Splits no slower than 95% of the best: short contacts, trunk nearly upright.",
+  "sprint.phase.desc.deceleration": "After the peak the speed drops below 95% of the best.",
+  "sprint.phase.steps": "steps: {{count}}",
+  "sprint.phase.stepsTo10": "Steps to 10 m: {{count}}",
+  "sprint.phase.contact": "contact",
+  "sprint.phase.flight": "flight",
+  "sprint.phase.trunk": "trunk",
+  "sprint.phase.noMax": "Top speed is not on the video: the athlete was still accelerating in the last split. Record a longer run or add more marks.",
+  "sprint.phase.approx": "A boundary between marks is estimated linearly: add a 10 m mark for an exact one."
 }
