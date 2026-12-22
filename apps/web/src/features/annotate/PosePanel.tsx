@@ -91,6 +91,9 @@ export function PosePanel({ pose, videoReady, duration, currentTime, range, onRa
               {t('pose.wrongAthlete')}
             </Button>
           )}
+          {pose.anchors > 1 && (
+            <Button size="sm" variant="subtle" color="gray" onClick={pose.resetPicks}>{t('pose.resetPicks', { count: pose.anchors })}</Button>
+          )}
           {pose.contacts.length > 0 && (
             <Button size="sm" variant="light" color="grape" leftSection={<IconShoe size={14} />} onClick={onAddContacts}>
               {t('pose.addContacts', { count: pose.contacts.length })}

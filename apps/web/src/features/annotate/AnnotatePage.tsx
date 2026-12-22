@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ActionIcon, Alert, Box, Button, Center, Group, Loader, Stack, Switch, Text, Title } from '@mantine/core';
-import { IconAdjustmentsHorizontal, IconHandFinger, IconTools } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconEye, IconEyeOff, IconHandFinger, IconTools } from '@tabler/icons-react';
 import { useRunsStore } from '../../store/runs';
 import { useVideoSource } from './useVideoSource';
 import { stepFrameTime } from '../../lib/frameTiming';
@@ -59,6 +59,9 @@ const TAKEOFFS_KEY = 'barrier-lab.markTakeoffs';
 
 const STATUS_COLOR: Record<SaveStatus, string> = { saved: 'dimmed', pending: 'dimmed', offline: 'orange' };
 
+/** Points over the video on or off; remembered on the device. */
+const SHOW_POINTS_KEY = 'barrier-lab.showPosePoints';
+
 export function AnnotatePage() {
   const { t } = useTranslation();
   const { runId } = useParams<{ runId: string }>();
@@ -103,6 +106,8 @@ export function AnnotatePage() {
   const [poseRange, setPoseRange] = useState<[number, number] | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [editPose, setEditPose] = useState(false);
+  const [showPoints, setShowPoints] = useState(() => localStorage.getItem(SHOW_POINTS_KEY) !== '0');
+  const toggleShowPoints = () => setShowPoints(v => { localStorage.setItem(SHOW_POINTS_KEY, v ? '0' : '1'); return !v; });
   const [tool, setTool] = useState<Tool | null>(null);
   const [drawings, setDrawings] = useState<Drawings>(EMPTY_DRAWINGS);
 
@@ -221,12 +226,19 @@ export function AnnotatePage() {
 
   return (
     <Stack gap="xs" pb={ACTION_BAR_HEIGHT + 24}>
-      <Group justify="space-between" wrap="nowrap" gap="xs">
-        <Stack gap={0} style={{ minWidth: 0 }}>
-          <Title order={4} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{run.name}</Title>
+      {/* Name gets its own row when name + actions don't fit (phones), one row otherwise */}
+      <Group justify="space-between" gap="xs">
+        <Stack gap={0} style={{ minWidth: 0, flex: '1 1 220px' }}>
+          <Title order={4} lineClamp={2} style={{ overflowWrap: 'anywhere' }}>{run.name}</Title>
           <Text size="xs" c={STATUS_COLOR[status]}>{t(`annotate.saveStatus.${status}`)}</Text>
         </Stack>
-        <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+        <Group gap={6} wrap="nowrap" ml="auto" style={{ flexShrink: 0 }}>
+          {pose.videoFrames.length > 0 && !editPose && (
+            <ActionIcon size={40} variant="default" aria-label={t(showPoints ? 'pose.hidePoints' : 'pose.showPoints')} aria-pressed={!showPoints}
+              onClick={toggleShowPoints}>
+              {showPoints ? <IconEye size={20} /> : <IconEyeOff size={20} />}
+            </ActionIcon>
+          )}
           {pose.videoFrames.length > 0 && (
             <ActionIcon size={40} variant={editPose ? 'filled' : 'default'} aria-label={t('pose.edit.title')} aria-pressed={editPose}
               onClick={() => { videoElRef.current?.pause(); setEditPose(o => !o); setToolsOpen(false); setTool(null); }}>
@@ -263,7 +275,7 @@ export function AnnotatePage() {
             </>
           ) : frameData && editPose ? (
             <PoseEditLayer videoRef={videoElRef} landmarks={frameData.landmarks} onMove={(i, p) => pose.moveLandmark(currentTime, i, p)} />
-          ) : frameData && (
+          ) : frameData && showPoints && (
             <PoseCanvas allLandmarks={[frameData.landmarks]} selectedPoseIdx={0} videoRef={videoElRef} />
           )}
           {shotput && <ShotLayer videoRef={videoElRef} mode={shotTaps.mode} cal={shotCal ?? {}} pending={shotTaps.pending}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { db } from '../../../db';
-import { defaultPick, type RawPoseFrame } from '../../../lib/athleteTrack';
+import { savedPicks, type RawPoseFrame } from '../../../lib/athleteTrack';
 import type { FrameSize } from '../../../lib/poseMath';
 import { cacheKey, MODEL_STORAGE_KEY } from '../usePose';
 import { derivePoseSeries, type PoseSeries } from './derive';
@@ -18,9 +18,9 @@ export function useCachedPose(runId: string | undefined): CachedPose | null {
     db.poseCache.where('runId').equals(runId).toArray().then(entries => {
       const entry = entries.find(e => e.modelVersion === preferred) ?? entries[0];
       const frames = (entry?.frames ?? []) as RawPoseFrame[];
-      const pick = entry?.pick ?? defaultPick(frames);
-      if (!live || !entry?.size || !pick) return;
-      setPose({ ...derivePoseSeries(frames, pick, entry.size, undefined, entry.edits), size: entry.size });
+      const picks = savedPicks(frames, entry?.picks, entry?.pick);
+      if (!live || !entry?.size || !picks.length) return;
+      setPose({ ...derivePoseSeries(frames, picks, entry.size, undefined, entry.edits), size: entry.size });
     }).catch(() => undefined);
     return () => { live = false; };
   }, [runId]);

@@ -12,7 +12,8 @@ export interface PoseCacheEntry {
   createdAt: number;
   range?: [number, number]; // analysed video time, s
   size?: { width: number; height: number }; // upright frame size, px
-  pick?: { frame: number; pose: number };   // chosen athlete
+  pick?: { frame: number; pose: number };   // chosen athlete (before anchors; read when picks is absent)
+  picks?: { frame: number; pose: number }[]; // frames where the user tapped the athlete
   edits?: PoseEdits;                        // landmarks moved by hand
 }
 

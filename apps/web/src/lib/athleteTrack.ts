@@ -37,25 +37,47 @@ export function defaultPick(frames: RawPoseFrame[]): { frame: number; pose: numb
   return { frame, pose: heights.indexOf(Math.max(...heights)) };
 }
 
-/**
- * Follows one athlete forward and backward from the picked frame by bounding-box centre.
- * A jump larger than 0.6 body heights per frame is treated as another person and the frame is left empty.
- */
-export function trackAthlete(frames: RawPoseFrame[], frame: number, pose: number): (Landmark[] | null)[] {
-  const out: (Landmark[] | null)[] = frames.map(() => null);
-  const start = frames[frame]?.poses[pose];
-  if (!start) return out;
-  out[frame] = start;
-  for (const step of [1, -1]) {
-    let last = bbox(start), missed = 0;
-    for (let i = frame + step; i >= 0 && i < frames.length; i += step) {
-      const c = center(last), h = Math.max(last.y1 - last.y0, 1e-3);
-      const cands = frames[i].poses.map(p => ({ p, b: bbox(p) }));
-      const best = cands.map(({ p, b }) => ({ p, b, d: Math.hypot(center(b).x - c.x, center(b).y - c.y) })).sort((a, b) => a.d - b.d)[0];
-      if (best && best.d <= 0.6 * h * (missed + 1)) {
-        out[i] = best.p; last = best.b; missed = 0;
-      } else missed++;
-    }
+export interface AthletePick { frame: number; pose: number }
+
+/** Anchors saved with an analysis: the list, else the single pick stored before anchors existed, else the default. */
+export function savedPicks(frames: RawPoseFrame[], picks?: AthletePick[], pick?: AthletePick): AthletePick[] {
+  if (picks?.length) return picks;
+  const one = pick ?? defaultPick(frames);
+  return one ? [one] : [];
+}
+
+/** A detection more than this much taller or shorter than the athlete's last box is someone else (another lane, the crowd). */
+const SIZE_TOLERANCE = 0.35;
+
+/** Follows the athlete from one frame in `step` direction while i stays within [lo, hi]. */
+function follow(frames: RawPoseFrame[], out: (Landmark[] | null)[], from: number, step: 1 | -1, lo: number, hi: number) {
+  let last = bbox(out[from]!), missed = 0;
+  for (let i = from + step; i >= lo && i <= hi; i += step) {
+    const c = center(last), h = Math.max(last.y1 - last.y0, 1e-3);
+    const best = frames[i].poses
+      .map(p => { const b = bbox(p); return { p, b, d: Math.hypot(center(b).x - c.x, center(b).y - c.y), size: Math.abs((b.y1 - b.y0) / h - 1) }; })
+      .filter(x => x.size <= SIZE_TOLERANCE * (missed + 1))
+      .sort((a, b) => a.d - b.d)[0];
+    if (best && best.d <= 0.6 * h * (missed + 1)) {
+      out[i] = best.p; last = best.b; missed = 0;
+    } else missed++;
   }
+}
+
+/**
+ * Follows one athlete by bounding-box centre and size from every frame where the user picked them (anchors).
+ * Between two anchors each one covers the frames up to the midpoint, so a later pick fixes a track that drifted
+ * to someone else. A jump larger than 0.6 body heights or a box ±35% in size leaves the frame empty.
+ */
+export function trackAthlete(frames: RawPoseFrame[], picks: AthletePick[]): (Landmark[] | null)[] {
+  const out: (Landmark[] | null)[] = frames.map(() => null);
+  const byFrame = new Map(picks.filter(p => frames[p.frame]?.poses[p.pose]).map(p => [p.frame, p]));
+  const anchors = [...byFrame.values()].sort((a, b) => a.frame - b.frame);
+  anchors.forEach((a, k) => {
+    out[a.frame] = frames[a.frame].poses[a.pose];
+    const prev = anchors[k - 1]?.frame, next = anchors[k + 1]?.frame;
+    follow(frames, out, a.frame, -1, prev === undefined ? 0 : Math.floor((prev + a.frame) / 2) + 1, a.frame);
+    follow(frames, out, a.frame, 1, a.frame, next === undefined ? frames.length - 1 : Math.floor((a.frame + next) / 2));
+  });
   return out;
 }

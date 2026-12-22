@@ -278,8 +278,8 @@
   "pose.summary": "{{count}} frames · {{fps}} fps",
   "pose.fallback": "The browser cannot decode this file directly: frames were captured during 0.25× playback, some may be missing.",
   "pose.lowFps": "Video is {{fps}} fps: a foot contact lasts only a few frames, so auto contacts are imprecise. Film at 120+ fps for accuracy.",
-  "pose.wrongAthlete": "Wrong athlete",
-  "pose.tapAthlete": "Tap the athlete on the video",
+  "pose.wrongAthlete": "Pick the athlete",
+  "pose.tapAthlete": "Tap the athlete on the video. If the points later jump to someone else, go to that frame and pick again: tracking restarts from every pick.",
   "pose.addContacts": "Add foot contacts ({{count}})",
   "pose.noPose": "No pose found",
   "pose.nearSide": "Near side: {{side}}",
@@ -723,5 +723,9 @@
   "pose.edit.hint": "Drag a point to the right place. The fix is saved on this device and goes straight into this frame's angles and steps.",
   "pose.edit.noFrame": "This frame has no pose analysis: go to a frame inside the analysed range.",
   "pose.edit.reset": "Reset frame",
-  "pose.edit.done": "Done"
+  "pose.edit.done": "Done",
+
+  "pose.resetPicks": "Reset picks ({{count}})",
+  "pose.showPoints": "Show points",
+  "pose.hidePoints": "Hide points"
 }
