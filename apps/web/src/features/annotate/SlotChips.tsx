@@ -56,8 +56,8 @@ export function SlotChips({ slots, events, marks, selectedKey, onTap }: Props) {
             style={{
               flexShrink: 0, minWidth: 48, minHeight: 40, padding: '0 10px', borderRadius: 20,
               fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums', textAlign: 'center',
-              border: `2px solid ${selected ? 'var(--mantine-color-orange-6)' : isDone ? 'var(--mantine-color-teal-6)' : 'var(--mantine-color-gray-4)'}`,
-              background: isDone ? 'var(--mantine-color-teal-6)' : 'transparent',
+              border: `2px solid ${selected ? 'var(--mantine-color-orange-6)' : isDone ? 'var(--mantine-color-teal-9)' : 'var(--mantine-color-gray-4)'}`,
+              background: isDone ? 'var(--mantine-color-teal-9)' : 'transparent',
               color: isDone ? 'white' : 'var(--mantine-color-text)',
               opacity: s.optional && !isDone ? 0.75 : 1,
             }}>
