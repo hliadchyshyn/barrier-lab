@@ -106,7 +106,7 @@ export function PosePanel({ pose, videoReady, duration, currentTime, range, onRa
       {pose.picking && <Text size="xs" c="blue">{t('pose.tapAthlete')}</Text>}
 
       <KinematicsTable kinematics={frame?.kinematics ?? null} />
-      <PoseAnglesTable angles={frame?.angles ?? null} phase={frame?.phase ?? null} />
+      {canDetectHurdles && <PoseAnglesTable angles={frame?.angles ?? null} phase={frame?.phase ?? null} />}
     </Stack>
   );
 }
