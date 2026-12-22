@@ -83,6 +83,15 @@ export function PhaseBar({ legend, segments, duration, currentTime, onSeek }: {
   }, [duration, onSeek]);
   if (!duration) return null;
   const pct = (x: number) => (x / duration) * 100;
+  // Arrow keys seek by a tenth of a second, Shift+arrow by a second, Home/End to the ends
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 1 : 0.1;
+    const to = e.key === 'ArrowLeft' ? currentTime - step : e.key === 'ArrowRight' ? currentTime + step
+      : e.key === 'Home' ? 0 : e.key === 'End' ? duration : null;
+    if (to === null) return;
+    e.preventDefault();
+    onSeek(Math.max(0, Math.min(duration, to)));
+  };
 
   return (
     <div>
@@ -95,7 +104,9 @@ export function PhaseBar({ legend, segments, duration, currentTime, onSeek }: {
           </Group>
         ))}
       </Group>
-      <div ref={barRef} onClick={handleClick}
+      <div ref={barRef} onClick={handleClick} onKeyDown={onKey} tabIndex={0} role="slider"
+        aria-label={t('pose.phase.seek')} aria-valuemin={0} aria-valuemax={duration} aria-valuenow={currentTime}
+        aria-valuetext={`${currentTime.toFixed(1)} ${t('unit.s')}`}
         style={{ position: 'relative', height: 22, borderRadius: 4, overflow: 'hidden', cursor: 'pointer', background: 'var(--mantine-color-gray-light)' }}>
         {segments.map((seg, i) => (
           <Tooltip key={i} label={seg.label} position="top" withArrow>

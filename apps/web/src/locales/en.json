@@ -773,5 +773,9 @@
   "admin.userActions": "User actions",
   "unit.wPerKg": "W/kg",
 
-  "unit.nPerKg": "N/kg"
+  "unit.nPerKg": "N/kg",
+
+  "annotate.suggest.accept": "Accept this hurdle",
+  "annotate.suggest.skip": "Skip this hurdle",
+  "pose.phase.seek": "Run phases: arrow keys seek"
 }

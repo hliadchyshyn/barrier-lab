@@ -79,7 +79,7 @@ export function HurdleSuggestions({
             <Button size="xs" onClick={acceptAll} disabled={pendingCount === 0 || hasDuplicates}>
               {t('annotate.suggest.acceptAll', { count: pendingCount })}
             </Button>
-            <ActionIcon size="lg" variant="subtle" color="gray" onClick={onDismiss}>
+            <ActionIcon size="lg" variant="subtle" color="gray" onClick={onDismiss} aria-label={t('common.close')}>
               <IconX size={16} />
             </ActionIcon>
           </Group>
@@ -155,6 +155,7 @@ export function HurdleSuggestions({
                   variant="subtle"
                   onClick={() => onSeek(time)}
                   title={t('annotate.suggest.seek')}
+                  aria-label={t('annotate.suggest.seek')}
                 >
                   <IconTarget size={16} />
                 </ActionIcon>
@@ -176,10 +177,11 @@ export function HurdleSuggestions({
                       variant="light"
                       disabled={isDuplicate}
                       onClick={() => acceptSingle(i)}
+                      aria-label={t('annotate.suggest.accept')}
                     >
                       <IconCheck size={16} />
                     </ActionIcon>
-                    <ActionIcon size="md" color="gray" variant="subtle" onClick={() => setStatus(i, 'skipped')}>
+                    <ActionIcon size="md" color="gray" variant="subtle" onClick={() => setStatus(i, 'skipped')} aria-label={t('annotate.suggest.skip')}>
                       <IconX size={16} />
                     </ActionIcon>
                   </>

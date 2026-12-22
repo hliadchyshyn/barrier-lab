@@ -65,7 +65,7 @@ export function SyncedVideoPlayers({ runA, runB, srcA, srcB, syncKey }: Props) {
       </Group>
 
       <Group gap="xs" align="center">
-        <ActionIcon onClick={togglePlay} variant="filled" size="lg">
+        <ActionIcon onClick={togglePlay} variant="filled" size="lg" aria-label={t('annotate.playPause')}>
           {playing ? <IconPlayerPause size={20} /> : <IconPlayerPlay size={20} />}
         </ActionIcon>
         <Slider

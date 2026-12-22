@@ -773,5 +773,9 @@
     "admin.userActions": "Дії з користувачем",
     "unit.wPerKg": "Вт/кг",
 
-    "unit.nPerKg": "Н/кг"
+    "unit.nPerKg": "Н/кг",
+
+    "annotate.suggest.accept": "Прийняти цей бар'єр",
+    "annotate.suggest.skip": "Пропустити цей бар'єр",
+    "pose.phase.seek": "Фази забігу: стрілки — перемотати"
 }
