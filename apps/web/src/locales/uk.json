@@ -264,6 +264,9 @@
 
     "nav.profile": "Профіль",
     "profile.language": "Мова",
+    "profile.installApp": "Встановити застосунок",
+    "profile.installHintIos": "У Safari натисніть «Поділитися», потім «На початковий екран».",
+    "profile.installHintOther": "Відкрийте меню браузера (⋮) і виберіть «Встановити застосунок» або «Додати на головний екран».",
 
     "event.touchdownShort": "Пост. {{foot}}",
     "event.toeoffShort": "Відр. {{foot}}",

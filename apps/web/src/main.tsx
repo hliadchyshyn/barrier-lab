@@ -6,6 +6,7 @@ import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import './print.css';
 import './i18n';
+import './lib/installPrompt';
 import { App } from './App';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

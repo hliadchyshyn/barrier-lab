@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { Avatar, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
-import { IconBook, IconHeart, IconLogout, IconShield } from '@tabler/icons-react';
+import { IconBook, IconDownload, IconHeart, IconLogout, IconShield } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/auth';
 import { LangSwitch } from '../../components/Layout';
 import { AdviceRulesEditor } from './AdviceRulesEditor';
+import { isIos, isStandalone, promptInstall, useCanPromptInstall } from '../../lib/installPrompt';
 
 /** Phone "Profile" tab: what the desktop header keeps in its menu. */
 export function ProfilePage() {
@@ -28,6 +30,7 @@ export function ProfilePage() {
         <LangSwitch />
       </Group>
       <AdviceRulesEditor />
+      <InstallAppButton />
       <Button variant="light" size="md" leftSection={<IconBook size={18} />} onClick={() => navigate('/methods')}>
         {t('nav.methods')}
       </Button>
@@ -44,6 +47,33 @@ export function ProfilePage() {
         onClick={async () => { await signOut(); navigate('/login'); }}>
         {t('nav.signOut')}
       </Button>
+    </Stack>
+  );
+}
+
+/** Native install dialog where the browser offers one, manual steps otherwise (iOS has no dialog). */
+function InstallAppButton() {
+  const { t } = useTranslation();
+  const canPrompt = useCanPromptInstall();
+  const [hint, setHint] = useState(false);
+  if (isStandalone()) return null;
+  const onClick = async () => {
+    try {
+      if (!(await promptInstall())) setHint(true);
+    } catch {
+      setHint(true);
+    }
+  };
+  return (
+    <Stack gap={4}>
+      <Button variant="light" size="md" leftSection={<IconDownload size={18} />} onClick={onClick}>
+        {t('profile.installApp')}
+      </Button>
+      {hint && !canPrompt && (
+        <Text size="sm" c="dimmed" role="status">
+          {t(isIos() ? 'profile.installHintIos' : 'profile.installHintOther')}
+        </Text>
+      )}
     </Stack>
   );
 }

@@ -264,6 +264,9 @@
 
   "nav.profile": "Profile",
   "profile.language": "Language",
+  "profile.installApp": "Install app",
+  "profile.installHintIos": "In Safari tap Share, then “Add to Home Screen”.",
+  "profile.installHintOther": "Open the browser menu (⋮) and choose “Install app” or “Add to Home screen”.",
 
   "event.touchdownShort": "TD {{foot}}",
   "event.toeoffShort": "TO {{foot}}",
