@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { LineChart } from '@mantine/charts';
-import { Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Calibration, Run } from '../../types';
 import { timeScale } from '../../lib/sprint';
 import {
   CHAIN, MIN_CHAIN_FPS, SHOT_EVENTS, circleScale, fitRelease, handPath, kinematicChain, pelvisPhaseSpeed,
-  phaseLabelKey, powerPositionAngles, releaseAngles, sensitivity, shotEventTimes, shotPhases, speedSeries,
+  phaseLabelKey, powerPositionAngles, releaseAngles, releaseWarnings, sensitivity, shotEventTimes, shotPhases, speedSeries,
 } from '../../lib/shotput';
 import { frameAtTime } from '../annotate/pose/derive';
 import { useCachedPose } from '../annotate/pose/useCachedPose';
@@ -54,6 +54,11 @@ function ReleaseCard({ run }: { run: Run }) {
             {run.shot?.resultM && (
               <Text size="sm">{t('shot.vsResult', { result: f(run.shot.resultM), diff: signed(fit.distanceM - run.shot.resultM) })}</Text>
             )}
+            {releaseWarnings(fit, run.shot?.resultM).map(w => (
+              <Alert key={w.kind} color="orange" p="xs">
+                <Text size="sm">{w.kind === 'gravity' ? t('shot.warnGravity', { g: f(w.g, 1) }) : t('shot.warnResult', { pct: Math.abs(w.pct) })}</Text>
+              </Alert>
+            ))}
             {(() => {
               const s = sensitivity(fit.v0, fit.angleDeg, Math.max(0, fit.heightM));
               return <Text size="sm">{t('shot.sensitivity', { v: signed(s.speedPlus), up: signed(s.anglePlus), down: signed(s.angleMinus) })}</Text>;

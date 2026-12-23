@@ -52,7 +52,45 @@ export function sensitivity(v0: number, angleDeg: number, h: number): Sensitivit
   };
 }
 
-export interface ReleaseParams { v0: number; angleDeg: number; heightM: number; distanceM: number }
+export interface ReleaseParams {
+  v0: number; angleDeg: number; heightM: number; distanceM: number;
+  /** Gravity from a free parabola through the taps, m/s²; null when too few taps or too short a flight to tell. */
+  gFit: number | null;
+}
+
+/** A free-gravity fit needs this many taps over this much real time; shorter tracks are dominated by tap noise. */
+const G_CHECK_MIN_TAPS = 5;
+const G_CHECK_MIN_SPAN_S = 0.2;
+/** Beyond these relative deviations the forecast is flagged as unreliable. */
+const G_TOLERANCE = 0.35;
+const RESULT_TOLERANCE = 0.3;
+
+/** Least-squares parabola y = a + b·x + c·x² (Cramer's rule on the normal equations); returns c. */
+function quadCoef(xs: number[], ys: number[]): number | null {
+  const s = [0, 0, 0, 0, 0], r = [0, 0, 0];
+  xs.forEach((x, i) => {
+    for (let k = 0; k <= 4; k++) s[k] += x ** k;
+    for (let k = 0; k <= 2; k++) r[k] += ys[i] * x ** k;
+  });
+  const det3 = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const A = [[s[0], s[1], s[2]], [s[1], s[2], s[3]], [s[2], s[3], s[4]]];
+  const d = det3(A);
+  if (Math.abs(d) < 1e-12) return null;
+  return det3([[s[0], s[1], r[0]], [s[1], s[2], r[1]], [s[2], s[3], r[2]]]) / d;
+}
+
+export type ReleaseWarning = { kind: 'gravity'; g: number } | { kind: 'result'; pct: number };
+
+/** Signs that the 2D fit does not hold: gravity off (wrong slow motion, taps in the hand) or far from the real result (camera not side-on). */
+export function releaseWarnings(fit: ReleaseParams, resultM?: number): ReleaseWarning[] {
+  const out: ReleaseWarning[] = [];
+  if (fit.gFit !== null && Math.abs(fit.gFit / G - 1) > G_TOLERANCE) out.push({ kind: 'gravity', g: fit.gFit });
+  if (resultM && resultM > 0 && Math.abs(fit.distanceM / resultM - 1) > RESULT_TOLERANCE) {
+    out.push({ kind: 'result', pct: Math.round((fit.distanceM / resultM - 1) * 100) });
+  }
+  return out;
+}
 
 /** Least-squares line y = a + b·x. */
 function linFit(xs: number[], ys: number[]): { a: number; b: number } {
@@ -68,11 +106,12 @@ function linFit(xs: number[], ys: number[]): { a: number; b: number } {
  * Release parameters from shot centre taps after release.
  * x is fitted as a line, y + ½gt² as a line (known gravity), both in real time; evaluated at `releaseTime`
  * (video s) or at the first tap. Height is above the circle level (mean y of the circle taps).
+ * Taps before `releaseTime` are ignored: the shot is still in the hand there, not in free flight.
  * Assumes a side view perpendicular to the throw and square pixels.
  */
 export function fitRelease(cal: Pick<Calibration, 'circle' | 'shotTrack'>, timeScale: number, releaseTime?: number): ReleaseParams | null {
   const scale = circleScale(cal.circle);
-  const track = [...(cal.shotTrack ?? [])].sort((a, b) => a.t - b.t);
+  const track = [...(cal.shotTrack ?? [])].filter(p => releaseTime === undefined || p.t >= releaseTime - 1e-6).sort((a, b) => a.t - b.t);
   if (!scale || !cal.circle || track.length < 2 || track[track.length - 1].t === track[0].t) return null;
   const groundY = (cal.circle.y1 + cal.circle.y2) / 2;
   const t0 = releaseTime ?? track[0].t;
@@ -83,7 +122,9 @@ export function fitRelease(cal: Pick<Calibration, 'circle' | 'shotTrack'>, timeS
   const vx = Math.abs(X.b), vy = Y.b, h = Y.a;
   const v0 = Math.hypot(vx, vy);
   const angleDeg = Math.atan2(vy, vx) / DEG;
-  return { v0, angleDeg, heightM: h, distanceM: predictDistance(v0, angleDeg, Math.max(h, 0)) };
+  const span = ts[ts.length - 1] - ts[0];
+  const c = track.length >= G_CHECK_MIN_TAPS && span >= G_CHECK_MIN_SPAN_S ? quadCoef(ts, track.map(p => (groundY - p.y) * scale)) : null;
+  return { v0, angleDeg, heightM: h, distanceM: predictDistance(v0, angleDeg, Math.max(h, 0)), gFit: c === null ? null : -2 * c };
 }
 
 export interface ShotPhase { key: string; from: EventType; to: EventType; duration?: number }

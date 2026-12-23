@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  G, CIRCLE_DIAMETER_M, circleScale, predictDistance, sensitivity, fitRelease, shotLegs, footOffLeg,
+  G, CIRCLE_DIAMETER_M, circleScale, predictDistance, sensitivity, fitRelease, releaseWarnings, shotLegs, footOffLeg,
   shotPhases, powerPositionAngles, releaseAngles, handPath, kinematicChain, pelvisPhaseSpeed, speedSeries, addShotTap, shotTrend,
 } from '../../src/lib/shotput';
 import type { AnalysisEvent } from '../../src/types';
@@ -56,6 +56,33 @@ describe('scale and release fit', () => {
     expect(r.angleDeg).toBeCloseTo(38, 6);
     expect(r.heightM).toBeCloseTo(h, 6);
     expect(r.distanceM).toBeCloseTo(predictDistance(v0, 38, h), 6);
+    // taps while the shot is still in the hand do not spoil the fit
+    const inHand = [{ t: release - 0.1, x: shotTrack[0].x - 5, y: shotTrack[0].y + 40 }, { t: release - 0.05, x: shotTrack[0].x - 2, y: shotTrack[0].y + 20 }];
+    expect(fitRelease({ circle, shotTrack: [...inHand, ...shotTrack] }, 1 / slowMo, release)!.v0).toBeCloseTo(v0, 6);
+  });
+
+  it('checks gravity on a long enough track and flags a wrong slow-motion factor', () => {
+    const scale = 0.005, v0 = 12, th = (37 * Math.PI) / 180, h = 2.1;
+    const shotTrack = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => {
+      const t = k / 30; // 0.27 s at 30 fps
+      return { t, x: 300 + (v0 * Math.cos(th) * t) / scale, y: 900 - (h + v0 * Math.sin(th) * t - 0.5 * G * t * t) / scale };
+    });
+    const ok = fitRelease({ circle, shotTrack }, 1)!;
+    expect(ok.gFit).toBeCloseTo(G, 6);
+    expect(releaseWarnings(ok, ok.distanceM)).toEqual([]);
+    // real seconds taken 2× too long (e.g. slow motion not set): gravity comes out 4× too small
+    const wrong = fitRelease({ circle, shotTrack }, 2)!;
+    expect(wrong.gFit).toBeCloseTo(G / 4, 6);
+    expect(releaseWarnings(wrong).map(w => w.kind)).toEqual(['gravity']);
+    // too short a track to judge gravity
+    expect(fitRelease({ circle, shotTrack: shotTrack.slice(0, 4) }, 1)!.gFit).toBeNull();
+  });
+
+  it('flags a forecast far from the actual result', () => {
+    const fit = { v0: 3.46, angleDeg: 21.5, heightM: 2.12, distanceM: 2.57, gFit: null };
+    expect(releaseWarnings(fit, 11.8)).toEqual([{ kind: 'result', pct: -78 }]);
+    expect(releaseWarnings(fit, 2.8)).toEqual([]);
+    expect(releaseWarnings(fit)).toEqual([]);
   });
 
   it('needs a circle and two taps', () => {

@@ -279,7 +279,8 @@ export function AnnotatePage() {
             <PoseCanvas allLandmarks={[frameData.landmarks]} selectedPoseIdx={0} videoRef={videoElRef} />
           )}
           {shotput && <ShotLayer videoRef={videoElRef} mode={shotTaps.mode} cal={shotCal ?? {}} pending={shotTaps.pending}
-            currentTime={currentTime} onTap={p => { shotTaps.tap(p, now()); if (shotTaps.mode === 'shot') stepVideo(1); }} />}
+            currentTime={currentTime} onStep={stepVideo}
+            onTap={p => { shotTaps.tap(p, now()); if (shotTaps.mode === 'shot') stepVideo(1); }} />}
           {assist.layer}
           {toolsOpen && <ToolLayer videoRef={videoElRef} tool={tool} drawings={drawings} onTap={p => tool && setDrawings(d => addPoint(d, tool, p))} />}
           </>}
@@ -304,6 +305,7 @@ export function AnnotatePage() {
         {shotput && (
           <ShotPanel mode={shotTaps.mode} onMode={m => { shotTaps.setMode(m); if (m) { setToolsOpen(false); setTool(null); } }}
             cal={shotCal ?? {}} onClear={shotTaps.clear} timeScale={1 / slowMo}
+            canUndo={shotTaps.canUndo} onUndo={() => { const t = shotTaps.undo(); if (t !== undefined) { videoElRef.current?.pause(); seek(t); } }}
             releaseTime={events.find(e => e.type === 'sp-release')?.videoTime} />
         )}
         {sprint && run?.course && (
