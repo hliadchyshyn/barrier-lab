@@ -59,7 +59,7 @@ export function StatsPage() {
             </Menu.Dropdown>
           </Menu>
         </Group>
-        <Text data-print-only size="sm" c="dimmed">{run.date} · Barrier Lab</Text>
+        <Text data-print-only size="sm" c="dimmed">Barrier Lab, {run.date}</Text>
       </Stack>
 
       <RunResults run={run} others={runs} />

@@ -17,12 +17,13 @@ export function CommentList({ comments, onSeek, onDelete }: Props) {
         <Paper key={c.id} withBorder p="xs" radius="sm">
           <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
             <Stack gap={2} style={{ minWidth: 0 }}>
-              <Text size="xs" c="dimmed">
-                {c.author} · {new Date(c.createdAt).toLocaleString()}
+              <Group gap="xs" fz="xs" c="dimmed">
+                <Text span size="xs" fw={600}>{c.author}</Text>
+                <span>{new Date(c.createdAt).toLocaleString()}</span>
                 {c.videoTime !== null && (onSeek
-                  ? <> · <Text span size="xs" c="blue" style={{ cursor: 'pointer' }} onClick={() => onSeek(c.videoTime!)}>{t('comments.atTime', { s: c.videoTime.toFixed(2) })}</Text></>
-                  : ` · ${t('comments.atTime', { s: c.videoTime.toFixed(2) })}`)}
-              </Text>
+                  ? <Text span size="xs" c="blue" style={{ cursor: 'pointer' }} onClick={() => onSeek(c.videoTime!)}>{t('comments.atTime', { s: c.videoTime.toFixed(2) })}</Text>
+                  : <span>{t('comments.atTime', { s: c.videoTime.toFixed(2) })}</span>)}
+              </Group>
               <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.text}</Text>
             </Stack>
             {onDelete && (

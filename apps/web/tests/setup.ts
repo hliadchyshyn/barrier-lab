@@ -25,3 +25,6 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: () => false,
   }),
 });
+
+// Mantine scroll areas observe their size; jsdom has no ResizeObserver
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };

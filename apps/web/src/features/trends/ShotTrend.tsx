@@ -18,12 +18,12 @@ export function ShotTrend({ points }: { points: ShotTrendPoint[] }) {
       {speed.length >= 2 && (
         <Stack gap={4}>
           <Text fw={600}>{t('shot.trendV0')}</Text>
-          <LineChart h={180} data={speed} dataKey="label" unit={` ${t('stats.speed')}`} series={[{ name: v0, color: 'red.6' }]} />
+          <LineChart h={180} data={speed} dataKey="label" curveType="linear" unit={` ${t('stats.speed')}`} series={[{ name: v0, color: 'red.6' }]} />
         </Stack>
       )}
       <Stack gap={4}>
         <Text fw={600}>{t('shot.trendResult')}</Text>
-        <LineChart h={200} data={dist} dataKey="label" unit={` ${t('unit.m')}`} connectNulls withLegend
+        <LineChart h={200} data={dist} dataKey="label" curveType="linear" unit={` ${t('unit.m')}`} connectNulls withLegend
           series={[{ name: result, color: 'blue.6' }, { name: forecast, color: 'gray.6' }]} />
       </Stack>
     </Stack>

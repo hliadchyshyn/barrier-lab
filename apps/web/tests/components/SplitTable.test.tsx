@@ -34,3 +34,17 @@ describe('SplitTable speeds', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
   });
 });
+
+describe('SplitTable hurdle columns', () => {
+  it('puts a hurdle in the row of the split that ends at it and hides unmeasured columns', () => {
+    render(
+      <MantineProvider>
+        <SplitTable splits={splits} bestHurdleIndex={null} worstHurdleIndex={null}
+          hurdles={[{ hurdle: 1 }, { hurdle: 2, clearanceTime: 0.41 }]} />
+      </MantineProvider>
+    );
+    expect(screen.getByText('0.41').closest('tr')).toHaveTextContent('H1→H2');
+    expect(screen.getByText('hurdles.col.clearance')).toBeInTheDocument();
+    expect(screen.queryByText('hurdles.col.strides')).not.toBeInTheDocument();
+  });
+});

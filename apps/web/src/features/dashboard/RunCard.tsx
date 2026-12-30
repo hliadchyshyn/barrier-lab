@@ -1,4 +1,4 @@
-import { Card, Text, Badge, Group, ActionIcon, Menu } from '@mantine/core';
+import { Card, Text, Group, ActionIcon, Menu } from '@mantine/core';
 import type { KeyboardEvent, SyntheticEvent } from 'react';
 import { IconDotsVertical, IconTrash, IconVideo, IconChartLine } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { computeStats, formatTime } from '../../lib/compute';
 import { analyzeSprint } from '../../lib/sprint';
 import type { Run } from '../../types';
+import { runLabel } from './runLabel';
 
 interface Props {
   run: Run;
@@ -19,12 +20,8 @@ export function RunCard({ run, onDelete }: Props) {
   const totalLabel = run.kind === 'shotput'
     ? (run.shot?.resultM ? `${run.shot.resultM.toFixed(2)} ${t('unit.m')}` : '—')
     : total ? formatTime(total) : '—';
-  const badge = run.kind === 'shotput'
-    ? `${t('kind.shotput')}${run.shot ? ` · ${run.shot.massKg} ${t('unit.kg')}` : ''}`
-    : run.kind === 'sprint' && run.course ? `${t('kind.sprint')} · ${run.course.distance} ${t('unit.m')}`
-    : run.discipline === 'custom' && run.course ? `${run.course.distance} ${t('unit.m')} · ${run.course.hurdleCount}H`
-    : t(`discipline.${run.discipline}`, { defaultValue: run.discipline });
 
+  const confirmDelete = () => { if (confirm(t('dashboard.deleteConfirm', { name: run.name }))) onDelete(); };
   const open = () => navigate(`/stats/${run.id}`);
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
   // The menu renders in a portal, but React still bubbles its clicks through here: keep them off the card
@@ -46,13 +43,13 @@ export function RunCard({ run, onDelete }: Props) {
                 <Menu.Item leftSection={<IconChartLine size={14} />} onClick={() => navigate(`/analytics/${run.id}`)}>{t('stats.analytics')}</Menu.Item>
               )}
               <Menu.Divider />
-              <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={onDelete}>{t('common.delete')}</Menu.Item>
+              <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={confirmDelete}>{t('common.delete')}</Menu.Item>
             </Menu.Dropdown>
           </Menu>
         </div>
       </Group>
       <Group gap="xs">
-        <Badge variant="light" tt="none">{badge}</Badge>
+        <Text size="sm">{runLabel(run, t)}</Text>
         <Text size="sm" c="dimmed">{run.date}</Text>
         <Text size="sm" fw={500} ml="auto">{totalLabel}</Text>
       </Group>

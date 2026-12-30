@@ -15,6 +15,9 @@ export function markPersonalBests(splits: SplitStat[], historic: SplitStat[]): S
   });
 }
 
+/** Times closer than this look the same on screen (3 decimals): neither is faster. */
+export const EQUAL_TIME_S = 0.0005;
+
 export function formatTime(seconds: number): string {
   if (seconds < 60) return seconds.toFixed(2);
   const m = Math.floor(seconds / 60);
@@ -73,10 +76,10 @@ export function computeStats(run: Run): RunStats {
   let bestHurdleIndex: number | null = null;
   let worstHurdleIndex: number | null = null;
 
-  if (interHurdleSplits.length > 0) {
+  const fastest = Math.min(...interHurdleSplits);
+  const slowest = Math.max(...interHurdleSplits);
+  if (slowest - fastest >= EQUAL_TIME_S) {
     const interSplits = splits.filter(s => s.isInterHurdle);
-    const fastest = Math.min(...interHurdleSplits);
-    const slowest = Math.max(...interHurdleSplits);
     const fastIdx = interSplits.findIndex(s => s.duration === fastest);
     const slowIdx = interSplits.findIndex(s => s.duration === slowest);
     bestHurdleIndex  = hurdles[fastIdx]?.hurdleIndex ?? null;

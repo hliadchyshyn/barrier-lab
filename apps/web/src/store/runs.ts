@@ -50,12 +50,11 @@ export const useRunsStore = create<RunsStore>((set) => ({
   },
 
   deleteRun: async (id) => {
-    await Promise.all([
-      api.delete(`/api/runs/${id}`),
-      db.runs.delete(id),
-      deleteVideo(id),
-      api.delete(`/api/runs/${id}/video`).catch(() => {}),
-    ]);
+    // The server finds the stored video through the run row, so the video goes first
+    await api.delete(`/api/runs/${id}/video`).catch(() => {});
+    await api.delete(`/api/runs/${id}`);
+    // Only after the server confirmed: the local video may be the only copy
+    await Promise.all([db.runs.delete(id), deleteVideo(id)]);
     set(s => ({ runs: s.runs.filter(r => r.id !== id) }));
   },
 

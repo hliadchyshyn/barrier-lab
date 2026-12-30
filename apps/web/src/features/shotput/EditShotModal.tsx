@@ -28,7 +28,7 @@ export function EditShotModal({ run, onDone }: { run: Run; onDone: () => void })
       await updateRun(run.id, { shot: setup.choice, events });
       onDone();
     } catch (e) {
-      notifications.show({ color: 'red', message: e instanceof Error ? e.message : t('course.saveFailed') });
+      notifications.show({ color: 'red', message: e instanceof Error ? e.message : t('settings.saveFailed') });
     } finally {
       setSaving(false);
     }
@@ -37,7 +37,7 @@ export function EditShotModal({ run, onDone }: { run: Run; onDone: () => void })
   return (
     <Stack>
       <ShotSetup setup={setup} showFilmingHint={false} />
-      <Button disabled={!setup.choice} loading={saving} onClick={save}>{t('course.save')}</Button>
+      <Button disabled={!setup.choice} loading={saving} onClick={save}>{t('settings.save')}</Button>
     </Stack>
   );
 }

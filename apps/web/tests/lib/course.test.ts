@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DISCIPLINE_PRESETS } from '../../src/types';
-import { buildCourse, gaps, lastSegment, resolveCourse, validateCourse } from '../../src/lib/course';
+import { buildCourse, gaps, lastSegment, resolveCourse, sameCourse, validateCourse } from '../../src/lib/course';
 import { computeStats } from '../../src/lib/compute';
 import type { Discipline, Run } from '../../src/types';
 
@@ -85,5 +85,18 @@ describe('custom course', () => {
     const inter = computeStats(run).splits[1];
     expect(inter.distance).toBe(16);
     expect(inter.speed).toBeCloseTo(8);
+  });
+});
+
+describe('sameCourse', () => {
+  const custom = (distance: number, marks: number[]) => ({ discipline: 'custom' as const, course: { distance, hurdleCount: marks.length, marks } });
+  it('matches only the same distance and hurdle positions', () => {
+    expect(sameCourse(custom(60, [13, 22]), custom(60, [13, 22]))).toBe(true);
+    expect(sameCourse(custom(60, [13, 22]), custom(50, [13, 22]))).toBe(false);
+    expect(sameCourse(custom(60, [13, 22]), custom(60, [13, 21.5]))).toBe(false);
+  });
+  it('uses the preset of an official discipline and matches nothing when the course is unknown', () => {
+    expect(sameCourse({ discipline: '110m-hurdles' }, { discipline: '110m-hurdles' })).toBe(true);
+    expect(sameCourse({ discipline: 'custom' }, { discipline: 'custom' })).toBe(false);
   });
 });

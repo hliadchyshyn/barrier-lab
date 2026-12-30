@@ -83,10 +83,10 @@ export function HurdleAnalysis({ run }: { run: Run }) {
   const items: MetricItem[] = [
     item('tdtd', marked ? [] : ['marking'], `${num(mean(between.map(r => r.intervalTime)))} ${t('unit.s')}`),
     item('speed', between.some(r => r.speed !== undefined) ? [] : marked ? ['course'] : ['marking'], `${num(mean(between.map(r => r.speed)))} ${t('stats.speed')}`),
-    item('toFirst', rows[0]?.intervalTime !== undefined ? [] : ['marking'], `${num(rows[0]?.intervalTime)} ${t('unit.s')} · ≈ ${num(rows[0]?.speed)} ${t('stats.speed')}`),
+    item('toFirst', rows[0]?.intervalTime !== undefined ? [] : ['marking'], `${num(rows[0]?.intervalTime)} ${t('unit.s')}, ≈ ${num(rows[0]?.speed)} ${t('stats.speed')}`),
     item('clearance', m.hasTakeoffs ? [] : ['takeoffs'], `${num(mean(rows.map(r => r.clearanceTime)))} ${t('unit.s')}`),
     item('ground', m.hasTakeoffs ? [] : ['takeoffs'], `${num(mean(rows.map(r => r.groundTime)))} ${t('unit.s')}`),
-    item('strides', strides.length ? [] : ['contacts'], rows[0]?.strides !== undefined ? `${rows[0].strides} · ${strides.join('/')}` : strides.join('/')),
+    item('strides', strides.length ? [] : ['contacts'], [...(rows[0]?.strides !== undefined ? [rows[0].strides] : []), ...strides].join('/')),
     item('leadLeg', rows.some(r => r.leadLeg) ? [] : ['contacts'], t('hurdles.legChanges', { count: rows.filter(r => r.legChange).length })),
     item('rhythm', between.filter(r => r.intervalTime !== undefined).length >= 2 ? [] : ['marking'], t('metrics.inAnalytics')),
     item('angles', hasAngles ? [] : [...(m.hasTakeoffs ? [] : ['takeoffs' as const]), ...(pose ? [] : ['pose' as const])], t('metrics.inTable')),
@@ -98,35 +98,7 @@ export function HurdleAnalysis({ run }: { run: Run }) {
 
   return (
     <Stack gap="md">
-      <InfoTitle info={t('hurdles.tableHint')}>{t('hurdles.title')}</InfoTitle>
-
-      <Table.ScrollContainer minWidth={560}>
-        <Table striped withTableBorder fz="sm">
-          <Table.Thead>
-            <Table.Tr>
-              {['hurdle', 'interval', 'speed', 'clearance', 'ground', 'strides', 'avgStride', 'leadLeg'].map(c => (
-                <Table.Th key={c}><Text size="xs">{t(`hurdles.col.${c}`)}</Text></Table.Th>
-              ))}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map(r => (
-              <Table.Tr key={r.hurdle}>
-                <Table.Td>H{r.hurdle}</Table.Td>
-                <Table.Td>{num(r.intervalTime)}</Table.Td>
-                <Table.Td>{r.approximate && r.speed !== undefined ? '≈ ' : ''}{num(r.speed)}</Table.Td>
-                <Table.Td>{num(r.clearanceTime)}</Table.Td>
-                <Table.Td>{num(r.groundTime)}</Table.Td>
-                <Table.Td>{r.strides ?? '—'}</Table.Td>
-                <Table.Td>{num(r.avgStride)}</Table.Td>
-                <Table.Td>{r.leadLeg ? t(`event.foot${r.leadLeg}`) : '—'}{r.legChange ? ' ⇄' : ''}</Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <MetricList title={t('hurdles.metricsTitle')} items={items} runId={run.id} />
+      <MetricList title={t('hurdles.metricsTitle')} items={items} />
 
       {hasAngles && (
         <Stack gap={4}>

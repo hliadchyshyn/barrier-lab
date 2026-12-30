@@ -9,7 +9,6 @@ import { PhaseBreakdown } from './PhaseBreakdown';
 import { FatigueChart } from './FatigueChart';
 import { RhythmGauge } from './RhythmGauge';
 import { HurdleHeatmap } from './HurdleHeatmap';
-import { SegmentRatioChart } from './SegmentRatioChart';
 
 export function AnalyticsPage() {
   const { runId } = useParams<{ runId: string }>();
@@ -53,9 +52,6 @@ export function AnalyticsPage() {
             />
           )}
           <HurdleHeatmap splits={stats.splits} />
-          {analysis.segmentRatios.length > 0 && (
-            <SegmentRatioChart ratios={analysis.segmentRatios} />
-          )}
         </>
       )}
     </Stack>

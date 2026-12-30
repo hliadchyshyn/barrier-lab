@@ -1,6 +1,7 @@
 import { Paper, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Kinematics } from '../../lib/poseMath';
+import { InfoTitle } from '../stats/MetricList';
 
 const JOINTS = ['hip', 'knee', 'ankle', 'shoulder', 'elbow'] as const;
 const SEGMENTS = ['trunk', 'thigh', 'shank', 'upperArm', 'foot'] as const;
@@ -17,7 +18,7 @@ export function KinematicsTable({ kinematics }: { kinematics: Kinematics | null 
   );
   return (
     <Paper withBorder p="xs" radius="md">
-      <Text size="xs" fw={600} mb={4}>{t('pose.nearSide', { side: t(`pose.side.${kinematics.side}`) })}</Text>
+      <InfoTitle order={5} info={<>{t('pose.jointsHint')}<br /><br />{t('pose.segmentsHint')}</>}>{t('pose.nearSide', { side: t(`pose.side.${kinematics.side}`) })}</InfoTitle>
       <Text size="xs" c="dimmed">{t('pose.joints')}</Text>
       <SimpleGrid cols={5} spacing={4} mb={6}>
         {JOINTS.map(j => cell(t(`pose.j.${j}`), kinematics.joints[j]))}
@@ -26,8 +27,6 @@ export function KinematicsTable({ kinematics }: { kinematics: Kinematics | null 
       <SimpleGrid cols={5} spacing={4}>
         {SEGMENTS.map(s => cell(t(`pose.s.${s}`), kinematics.segments[s]))}
       </SimpleGrid>
-      <Text size="xs" c="dimmed" mt={4}>{t('pose.jointsHint')}</Text>
-      <Text size="xs" c="dimmed">{t('pose.segmentsHint')}</Text>
     </Paper>
   );
 }

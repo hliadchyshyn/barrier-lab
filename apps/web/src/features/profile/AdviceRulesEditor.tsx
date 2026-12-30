@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActionIcon, Button, Group, NumberInput, Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Button, Group, NumberInput, Paper, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { v4 as uuidv4 } from 'uuid';
@@ -7,6 +7,7 @@ import type { AdviceRule, AnalysisKind, MetricKey } from '../../types';
 import { METRICS, METRIC_UNIT } from '../../lib/advice';
 import { useAdviceRules } from '../../store/adviceRules';
 import { useMetricFormat } from '../stats/AdviceCard';
+import { InfoTitle } from '../stats/MetricList';
 
 const KINDS: AnalysisKind[] = ['hurdles', 'sprint', 'shotput'];
 
@@ -35,13 +36,12 @@ export function AdviceRulesEditor() {
 
   return (
     <Stack gap="xs">
-      <Title order={4}>{t('advice.rulesTitle')}</Title>
-      <Text size="xs" c="dimmed">{t('advice.rulesHint')}</Text>
+      <InfoTitle info={t('advice.rulesHint')}>{t('advice.rulesTitle')}</InfoTitle>
       {rules.map(r => (
         <Paper key={r.id} withBorder p="xs" radius="md">
           <Group justify="space-between" wrap="nowrap" align="flex-start">
             <Stack gap={0} style={{ minWidth: 0 }}>
-              <Text size="xs" c="dimmed">{t(`kind.${r.kind}`)} · {t(`advice.metric.${r.metric}`)} {r.op} {fmt(r.metric, r.value)}</Text>
+              <Text size="xs" c="dimmed">{t(`kind.${r.kind}`)}: {t(`advice.metric.${r.metric}`)} {r.op} {fmt(r.metric, r.value)}</Text>
               <Text size="sm">{r.text}</Text>
             </Stack>
             <ActionIcon variant="default" size={30} disabled={busy} aria-label={t('advice.delete')}

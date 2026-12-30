@@ -15,22 +15,13 @@ import { slotShortLabel } from '../annotate/SlotChips';
 import { slotsFor } from '../../lib/eventSlots';
 import { Kinogram, type KinogramFrame } from '../stats/Kinogram';
 import { MetricStatus, type Need } from '../stats/HurdleAnalysis';
-import { MetricList, type MetricItem } from '../stats/MetricList';
+import { InfoTitle, MetricList, Stat, type MetricItem } from '../stats/MetricList';
 import { FixedCameraNotice } from '../../components/FixedCameraNotice';
 
 const f = (v: number | null | undefined, d = 2) => (v === undefined || v === null ? '—' : v.toFixed(d));
 const deg = (v: number | undefined) => (v === undefined ? '—' : `${Math.round(v)}°`);
 const withUnit = (v: number | null | undefined, unit: string, d = 2) => (v === undefined || v === null ? '—' : `${v.toFixed(d)}${unit}`);
 const signed = (v: number, d = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`;
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <Stack gap={0}>
-      <Text size="xs" c="dimmed">{label}</Text>
-      <Text fw={700} size="lg">{value}</Text>
-    </Stack>
-  );
-}
 
 function ReleaseCard({ run }: { run: Run }) {
   const { t } = useTranslation();
@@ -42,7 +33,7 @@ function ReleaseCard({ run }: { run: Run }) {
   return (
     <Paper withBorder p="sm" radius="md">
       <Stack gap="xs">
-        <Text fw={600}>{t('shot.releaseTitle')}</Text>
+        <InfoTitle info={t('shot.releaseHint', { n: cal.shotTrack?.length ?? 0 })}>{t('shot.releaseTitle')}</InfoTitle>
         {!fit ? <MetricStatus label={t('shot.releaseParams')} needs={needs.length ? needs : ['shotTaps']} /> : (
           <>
             <SimpleGrid cols={{ base: 2, xs: 4 }} spacing="xs">
@@ -63,7 +54,6 @@ function ReleaseCard({ run }: { run: Run }) {
               const s = sensitivity(fit.v0, fit.angleDeg, Math.max(0, fit.heightM));
               return <Text size="sm">{t('shot.sensitivity', { v: signed(s.speedPlus), up: signed(s.anglePlus), down: signed(s.angleMinus) })}</Text>;
             })()}
-            <Text size="xs" c="dimmed">{t('shot.releaseHint', { n: cal.shotTrack?.length ?? 0 })}</Text>
           </>
         )}
       </Stack>
@@ -118,7 +108,7 @@ function PoseMetrics({ run, pose }: { run: Run; pose: ReturnType<typeof useCache
 
   return (
     <Stack gap={4}>
-      <MetricList title={t('shot.poseTitle')} info={t('shot.poseHint')} runId={run.id} items={[
+      <MetricList title={t('shot.poseTitle')} info={t('shot.poseHint')} items={[
         item('handPath', path !== null ? [] : scaled(posed(marking(pp, rel))), withUnit(path, ` ${t('unit.m')}`)),
         item('ppRearKnee', power ? [] : posed(marking(pp)), deg(power?.rearKnee)),
         item('ppTrunk', power ? [] : posed(marking(pp)), deg(power?.trunk)),
@@ -191,7 +181,7 @@ export function ShotStats({ run }: { run: Run }) {
         <Title order={4}>{t('kind.shotput')}</Title>
         {spec && (
           <Text size="sm" c="dimmed">
-            {t(`shot.${spec.technique}`)} · {t(spec.hand === 'R' ? 'shot.handR' : 'shot.handL')} · {spec.massKg} {t('unit.kg')}
+            {t(`shot.${spec.technique}`)}, {`${t(spec.hand === 'R' ? 'shot.handR' : 'shot.handL')} ${t('shot.hand')}`.toLowerCase()}, {spec.massKg} {t('unit.kg')}
           </Text>
         )}
       </Group>

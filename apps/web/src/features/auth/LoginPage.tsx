@@ -25,13 +25,13 @@ export function LoginPage() {
     try {
       const result = await authClient.signIn.email({ email, password });
       if (result.error) {
-        setError(result.error.message ?? 'Login failed');
+        setError(t(result.error.status === 401 ? 'auth.wrongCredentials' : 'auth.loginFailed'));
         return;
       }
       await checkSession();
       navigate('/');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+    } catch {
+      setError(t('auth.loginFailed'));
     } finally {
       setLoading(false);
     }
@@ -63,7 +63,7 @@ export function LoginPage() {
             </Stack>
           </form>
 
-          <Divider label="or" />
+          <Divider label={t('auth.or')} />
 
           <Button
             variant="default"

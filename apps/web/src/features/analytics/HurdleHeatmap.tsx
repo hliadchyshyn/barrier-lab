@@ -1,5 +1,6 @@
 import { Box, Text, Tooltip, Group, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { EQUAL_TIME_S } from '../../lib/compute';
 import type { SplitStat } from '../../types';
 
 interface Props { splits: SplitStat[] }
@@ -17,14 +18,14 @@ export function HurdleHeatmap({ splits }: Props) {
   if (interSplits.length === 0) return null;
   const min = Math.min(...interSplits.map(s => s.duration));
   const max = Math.max(...interSplits.map(s => s.duration));
-  const range = max - min || 1;
+  const range = max - min;
 
   return (
     <Stack gap="xs">
       <Text fw={600}>{t('analytics.heatmap.title')}</Text>
       <Group gap={6}>
         {interSplits.map(s => {
-          const ratio = (s.duration - min) / range;
+          const ratio = range < EQUAL_TIME_S ? 0 : (s.duration - min) / range;
           return (
             <Tooltip key={s.label} label={`${s.label}: ${s.duration.toFixed(3)} ${t('unit.s')}`}>
               <Box w={44} h={44} style={{ background: interpolateColor(ratio), borderRadius: 6, cursor: 'default' }}>

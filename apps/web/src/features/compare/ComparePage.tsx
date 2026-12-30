@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Stack, Title, Select, Group, Text, Divider } from '@mantine/core';
+import { Center, Loader, Stack, Title, Select, Group, Text, Divider } from '@mantine/core';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRunsStore } from '../../store/runs';
 import { computeStats, computeDelta } from '../../lib/compute';
@@ -12,6 +13,10 @@ import { commonEvents } from '../../lib/compareSync';
 import { eventKey } from '../../lib/eventSlots';
 import { slotShortLabel } from '../annotate/SlotChips';
 import { resolveCourse } from '../../lib/course';
+import type { Run } from '../../types';
+
+/** Sessions often share a name: the date tells them apart. */
+const optionLabel = (r: Run) => `${r.name}, ${r.date}`;
 
 async function fetchVideoSrc(runId: string): Promise<string | null> {
   const opfs = await loadVideoUrl(runId);
@@ -32,8 +37,9 @@ export function ComparePage() {
   const { t } = useTranslation();
   const { runs, loaded, loadAll } = useRunsStore();
   useEffect(() => { if (!loaded) loadAll(); }, [loaded, loadAll]);
-  const [idA, setIdA] = useState<string | null>(null);
-  const [idB, setIdB] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const idA = params.get('a'), idB = params.get('b');
+  const select = (a: string | null, b: string | null) => setParams({ ...(a ? { a } : {}), ...(b ? { b } : {}) }, { replace: true });
   const [srcA, setSrcA] = useState<string | null>(null);
   const [srcB, setSrcB] = useState<string | null>(null);
   const ownedA = useRef<string | null>(null);
@@ -41,9 +47,9 @@ export function ComparePage() {
 
   const runA = runs.find(r => r.id === idA);
   const runB = runs.find(r => r.id === idB);
-  const options = runs.map(r => ({ value: r.id, label: r.name }));
+  const options = runs.map(r => ({ value: r.id, label: optionLabel(r) }));
   // Only sessions of the same type are comparable
-  const optionsB = runs.filter(r => r.id !== idA && (!runA || r.kind === runA.kind)).map(r => ({ value: r.id, label: r.name }));
+  const optionsB = runs.filter(r => r.id !== idA && (!runA || r.kind === runA.kind)).map(r => ({ value: r.id, label: optionLabel(r) }));
   const syncEvents = runA && runB ? commonEvents(runA.events, runB.events) : [];
   const [syncChoice, setSyncChoice] = useState<string | null>(null);
   const syncKey = syncEvents.some(e => eventKey(e) === syncChoice) ? syncChoice : syncEvents[0] ? eventKey(syncEvents[0]) : null;
@@ -91,15 +97,17 @@ export function ComparePage() {
     revokeBlobUrl(ownedB.current);
   }, []);
 
+  if (!loaded) return <Center p="xl"><Loader /></Center>;
+
   return (
     <Stack>
       <Title order={2}>{t('compare.title')}</Title>
       <Group align="flex-end" grow wrap="wrap">
         <Select label={t('compare.runA')} placeholder={t('compare.selectRun')} data={options}
           value={idA} style={{ minWidth: 140 }}
-          onChange={v => { setIdA(v); if (v === idB || runs.find(r => r.id === v)?.kind !== runB?.kind) setIdB(null); }} />
+          onChange={v => select(v, v === idB || runs.find(r => r.id === v)?.kind !== runB?.kind ? null : idB)} />
         <Select label={t('compare.runB')} placeholder={t('compare.selectRun')} data={optionsB}
-          value={idB} onChange={setIdB} style={{ minWidth: 140 }} />
+          value={idB} onChange={v => select(idA, v)} style={{ minWidth: 140 }} />
       </Group>
 
       {runA && runB ? (
@@ -113,7 +121,7 @@ export function ComparePage() {
           {deltas.length > 0 ? (
             <>
               <Text size="sm" c="dimmed">{t('compare.deltaHint')}</Text>
-              <OverlayChart deltas={deltas} nameA={runA.name} nameB={runB.name} />
+              <OverlayChart deltas={deltas} nameA={optionLabel(runA)} nameB={optionLabel(runB)} />
               <DeltaTable deltas={deltas} />
             </>
           ) : (

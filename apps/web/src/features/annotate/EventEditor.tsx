@@ -17,7 +17,7 @@ export function EventEditor({ label, time, onNudge, onMoveHere, onDelete, onClos
   return (
     <Group gap={6} wrap="nowrap" p={6} style={{ borderRadius: 8, background: 'var(--mantine-color-orange-light)' }}>
       <Text size="sm" fw={600} style={{ minWidth: 0, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>
-        {label} · {time.toFixed(3)} {t('unit.s')}
+        {label}, {time.toFixed(3)} {t('unit.s')}
       </Text>
       <ActionIcon size={40} variant="default" onClick={() => onNudge(-1)} aria-label={t('annotate.edit.back')}>
         <IconChevronLeft size={18} />

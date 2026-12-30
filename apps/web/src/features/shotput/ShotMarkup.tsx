@@ -101,8 +101,8 @@ export function ShotPanel({ mode, onMode, cal, onClear, canUndo, onUndo, timeSca
       {mode && <Text size="xs" c="dimmed">{t(mode === 'circle' ? 'shot.tapCircleHint' : 'shot.tapShotHint')}</Text>}
       <Text size="xs">
         {scale ? t('shot.scaleValue', { mm: (scale * 1000).toFixed(1) }) : t('shot.needCircle')}
-        {fit && ` · ${t('shot.releaseLive', { v0: fit.v0.toFixed(2), a: fit.angleDeg.toFixed(1), h: fit.heightM.toFixed(2), d: fit.distanceM.toFixed(2) })}`}
       </Text>
+      {fit && <Text size="xs">{t('shot.releaseLive', { v0: fit.v0.toFixed(2), a: fit.angleDeg.toFixed(1), h: fit.heightM.toFixed(2), d: fit.distanceM.toFixed(2) })}</Text>}
       {fit && releaseWarnings(fit).map(w => w.kind === 'gravity' && (
         <Text key={w.kind} size="xs" c="orange">{t('shot.warnGravity', { g: w.g.toFixed(1) })}</Text>
       ))}

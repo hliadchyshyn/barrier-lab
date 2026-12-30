@@ -58,7 +58,7 @@ function EliteBlock({ items, fmt }: { items: EliteComparison[]; fmt: (m: MetricK
             <Stack key={c.id} gap={2}>
               <Text size="sm">
                 {t(`advice.metric.${c.metric}`)}: {c.needsFps ? t('advice.elite.needsFps', { fps: c.needsFps }) : fmt(c.metric, c.value!)}
-                {' · '}{t('advice.elite.ref', { ref: `${c.ref.mean} ± ${c.ref.sd} ${t(`advice.unit.${METRIC_UNIT[c.metric]}`)}` })}
+                {', '}{t('advice.elite.ref', { ref: `${c.ref.mean} ± ${c.ref.sd} ${t(`advice.unit.${METRIC_UNIT[c.metric]}`)}` })}
               </Text>
               {c.value !== undefined && <EliteScale value={c.value} {...c.ref} />}
             </Stack>

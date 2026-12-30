@@ -86,7 +86,7 @@ function ModelSection({ run, a }: { run: Run; a: SprintAnalysis }) {
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
         <Tile label="vmax" value={`${fit.vmax.toFixed(2)} ${t('stats.speed')}`} hint={`${kmh(fit.vmax).toFixed(1)} ${t('sprint.kmh')}`} />
         <Tile label="τ" value={`${fit.tau.toFixed(3)} ${t('unit.s')}`} />
-        <Tile label={t('sprint.model.amax')} value={`${fit.amax.toFixed(2)} m/s²`} />
+        <Tile label={t('sprint.model.amax')} value={`${fit.amax.toFixed(2)} ${t('unit.mps2')}`} />
         <Tile label="R²" value={fit.r2.toFixed(4)} />
       </SimpleGrid>
       <Text size="xs" c="dimmed">{t(a.fitFrom === 'first-move' ? 'sprint.model.fromFirstMove' : 'sprint.model.fromGun')}</Text>
@@ -126,7 +126,7 @@ function FvSection({ fv, checks, args }: { fv: FvProfile; checks: string[]; args
         <Tile label="Pmax" value={`${fv.pmax.toFixed(1)} ${t('unit.wPerKg')}`} hint={range('pmax')} />
         <Tile label={t('sprint.fv.sfv')} value={fv.sfv.toFixed(3)} />
         <Tile label="RFmax" value={`${fv.rfMax.toFixed(1)} %`} hint={range('rfMax')} />
-        <Tile label="DRF" value={`${fv.drf.toFixed(2)} %·s/m`} hint={range('drf')} />
+        <Tile label="DRF" value={`${fv.drf.toFixed(2)} ${t('unit.drf')}`} hint={range('drf')} />
       </SimpleGrid>
       <FvChart profile={fv} />
     </>
@@ -144,7 +144,7 @@ export function SprintStats({ run }: { run: Run }) {
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
         <Tile label={t('stats.totalTime')} value={a.totalTime !== null ? formatTime(a.totalTime) : '—'} />
         <Tile label={t('sprint.bestSegment')} value={`${best.speed.toFixed(2)} ${t('stats.speed')}`}
-          hint={`${best.from}–${best.to} ${t('unit.m')} · ${kmh(best.speed).toFixed(1)} ${t('sprint.kmh')}`} />
+          hint={`${best.from}–${best.to} ${t('unit.m')}, ${kmh(best.speed).toFixed(1)} ${t('sprint.kmh')}`} />
         <Tile label={t('sprint.speedDrop')} value={a.speedDrop !== null ? `${a.speedDrop.toFixed(1)} %` : '—'} />
         <Tile label={t('sprint.precision')} value={a.frameMs !== null ? `±${a.frameMs.toFixed(1)} ${t('unit.ms')}` : '—'}
           hint={t('sprint.precisionHint')} />

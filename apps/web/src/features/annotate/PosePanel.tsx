@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { FixedCameraNotice } from '../../components/FixedCameraNotice';
 import { MIN_CONTACT_FPS } from '../../lib/contacts';
 import { KinematicsTable } from './KinematicsTable';
-import { PoseAnglesTable } from './PoseOverlay';
 import { POSE_MODELS, type PoseModel } from './pose/protocol';
 import type { FrameAnalysis, usePose } from './usePose';
 
@@ -73,7 +72,7 @@ export function PosePanel({ pose, videoReady, duration, currentTime, range, onRa
 
       {ready && (
         <Text size="xs" c="green">
-          {t('pose.summary', { count: pose.videoFrames.length, fps })}{pose.delegate ? ` · ${pose.delegate}` : ''}
+          {t('pose.summary', { count: pose.videoFrames.length, fps })}
         </Text>
       )}
       {ready && pose.fallback && <Text size="xs" c="dimmed">{t('pose.fallback')}</Text>}
@@ -109,7 +108,6 @@ export function PosePanel({ pose, videoReady, duration, currentTime, range, onRa
       {pose.picking && <Text size="xs" c="blue">{t('pose.tapAthlete')}</Text>}
 
       <KinematicsTable kinematics={frame?.kinematics ?? null} />
-      {canDetectHurdles && <PoseAnglesTable angles={frame?.angles ?? null} phase={frame?.phase ?? null} />}
     </Stack>
   );
 }

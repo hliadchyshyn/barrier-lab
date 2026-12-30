@@ -1,17 +1,16 @@
-import { Group, Paper, Stack, Text } from '@mantine/core';
+import { Paper, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '../../types';
 import type { SprintAnalysis } from '../../lib/sprint';
 import { phaseSummary, sprintPhases, type SprintPhase, type SprintPhaseId } from '../../lib/sprintPhases';
 import { PhaseBar } from '../annotate/PhaseTimeline';
-import { InfoTitle } from '../stats/MetricList';
+import { InfoTitle, Stat } from '../stats/MetricList';
 import { useSprintStepRows } from './SprintSteps';
 
 const COLOR: Record<SprintPhaseId, string> = {
   reaction: '#868e96', initial: '#fab005', transition: '#339af0', maxVelocity: '#12b886', deceleration: '#fa5252',
 };
 const IDS = Object.keys(COLOR) as SprintPhaseId[];
-const NUM = { fontVariantNumeric: 'tabular-nums' } as const;
 
 /** Phase strip for the markup screen, from the splits marked so far. */
 export function SprintPhaseBar({ run, analysis, duration, currentTime, onSeek }: {
@@ -54,29 +53,25 @@ export function SprintPhases({ run, analysis }: { run: Run; analysis: SprintAnal
 function PhaseCard({ phase: p, summary: s, stepsTo10 }: { phase: SprintPhase; summary: ReturnType<typeof phaseSummary>; stepsTo10: number }) {
   const { t } = useTranslation();
   const m = t('unit.m'), sec = t('unit.s');
-  const head = [
-    p.id === 'reaction' ? null : `${p.fromM}–${p.toM} ${m}`,
-    `${p.time.toFixed(p.id === 'reaction' ? 3 : 2)} ${sec}`,
-    p.speed !== null ? `${p.speed.toFixed(2)} ${t('stats.speed')}` : null,
-  ].filter(Boolean).join(' · ');
-  const detail = [
-    s.steps ? t('sprint.phase.steps', { count: s.steps }) : null,
-    s.length !== undefined ? `${s.length.toFixed(2)} ${m}` : null,
-    s.frequency !== undefined ? `${s.frequency.toFixed(2)} ${t('steps.perS')}` : null,
-    s.contact !== undefined ? `${t('sprint.phase.contact')} ${s.contact.toFixed(3)} ${sec}` : null,
-    s.flight !== undefined ? `${t('sprint.phase.flight')} ${s.flight.toFixed(3)} ${sec}` : null,
-    s.trunk !== undefined ? `${t('sprint.phase.trunk')} ${Math.round(s.trunk)}°` : null,
-  ].filter(Boolean).join(' · ');
+  const range = p.id === 'reaction' ? '' : `, ${p.fromM}–${p.toM} ${m}`;
+  const stats: [string, string | false | undefined][] = [
+    [t('sprint.phase.time'), `${p.time.toFixed(p.id === 'reaction' ? 3 : 2)} ${sec}`],
+    [t('stats.speedSeries'), p.speed !== null && `${p.speed.toFixed(2)} ${t('stats.speed')}`],
+    [t('steps.title'), !!s.steps && String(s.steps)],
+    [t('sprint.phase.stepsTo10'), stepsTo10 > 0 && stepsTo10 !== s.steps && String(stepsTo10)],
+    [t('steps.m.length'), s.length !== undefined && `${s.length.toFixed(2)} ${m}`],
+    [t('steps.m.frequency'), s.frequency !== undefined && `${s.frequency.toFixed(2)} ${t('steps.perS')}`],
+    [t('steps.m.contact'), s.contact !== undefined && `${s.contact.toFixed(3)} ${sec}`],
+    [t('steps.m.flight'), s.flight !== undefined && `${s.flight.toFixed(3)} ${sec}`],
+    [t('pose.s.trunk'), s.trunk !== undefined && `${Math.round(s.trunk)}°`],
+  ];
 
   return (
-    <Paper withBorder p="xs" radius="md" style={{ borderLeft: `4px solid ${COLOR[p.id]}` }}>
-      <Group justify="space-between" wrap="nowrap" gap="xs">
-        <Text size="sm" fw={600}>{t(`sprint.phase.${p.id}`)}</Text>
-        <Text size="sm" ta="right" style={NUM}>{head}</Text>
-      </Group>
-      <Text size="xs" c="dimmed">{t(`sprint.phase.desc.${p.id}`)}</Text>
-      {detail && <Text size="xs" mt={2} style={NUM}>{detail}</Text>}
-      {stepsTo10 > 0 && <Text size="xs" mt={2}>{t('sprint.phase.stepsTo10', { count: stepsTo10 })}</Text>}
+    <Paper withBorder p="xs" radius="md">
+      <InfoTitle order={5} info={t(`sprint.phase.desc.${p.id}`)}>{t(`sprint.phase.${p.id}`)}{range}</InfoTitle>
+      <SimpleGrid cols={{ base: 2, xs: 4 }} spacing="xs" verticalSpacing={4}>
+        {stats.map(([label, value]) => value && <Stat key={label} size="sm" label={label} value={value} />)}
+      </SimpleGrid>
     </Paper>
   );
 }

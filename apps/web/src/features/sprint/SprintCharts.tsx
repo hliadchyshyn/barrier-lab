@@ -8,7 +8,7 @@ import type { SprintAnalysis } from '../../lib/sprint';
 import { modelPosition, modelVelocity, type FvProfile } from '../../lib/sprintModel';
 
 const MODEL_COLOR = 'var(--mantine-color-teal-6)';
-const POINT_COLOR = 'var(--mantine-color-dark-4)';
+const POINT_COLOR = 'var(--mantine-color-text)';
 
 interface SpeedProps { analysis: SprintAnalysis }
 
@@ -66,8 +66,8 @@ export function FvChart({ profile }: { profile: FvProfile }) {
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis type="number" dataKey="x" unit={` ${t('stats.speed')}`} domain={[0, Math.ceil(profile.v0)]} />
         <YAxis type="number" dataKey="f" domain={[0, (max: number) => Math.ceil(max)]} />
-        <Tooltip formatter={v => `${Number(v).toFixed(2)} N/kg`} labelFormatter={v => `${Number(v).toFixed(2)} ${t('stats.speed')}`} />
-        <Line data={line} dataKey="f" dot={false} stroke="var(--mantine-color-dark-3)" strokeDasharray="6 4" isAnimationActive={false} />
+        <Tooltip formatter={v => `${Number(v).toFixed(2)} ${t('unit.nPerKg')}`} labelFormatter={v => `${Number(v).toFixed(2)} ${t('stats.speed')}`} />
+        <Line data={line} dataKey="f" dot={false} stroke="var(--mantine-color-dimmed)" strokeDasharray="6 4" isAnimationActive={false} />
         <Line data={curve} dataKey="f" dot={false} stroke={MODEL_COLOR} strokeWidth={2} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>

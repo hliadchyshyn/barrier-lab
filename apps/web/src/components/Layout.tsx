@@ -50,6 +50,7 @@ function UserMenu() {
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Label>{user?.email}</Menu.Label>
+        <Menu.Item leftSection={<IconUser size={14} />} onClick={() => navigate('/profile')}>{t('nav.profile')}</Menu.Item>
         <Menu.Item
           leftSection={<IconLogout size={14} />}
           onClick={async () => { await signOut(); navigate('/login'); }}

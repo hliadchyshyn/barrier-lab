@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Stack, Title, SimpleGrid, Paper, Text, Table, ActionIcon,
-  Menu, Badge, Group, Alert, CopyButton, Tooltip,
+  Menu, Group, Alert, CopyButton, Tooltip,
 } from '@mantine/core';
 import {
   IconTrash, IconKey, IconCopy, IconCheck, IconDotsVertical,
@@ -39,8 +39,8 @@ export function AdminPage() {
       api.get<AdminUser[]>('/api/admin/users'),
       api.get<Stats>('/api/admin/stats'),
     ]).then(([u, s]) => { setUsers(u); setStats(s); })
-      .catch(e => setError(e instanceof Error ? e.message : 'Failed to load'));
-  }, []);
+      .catch(() => setError(t('admin.errorLoad')));
+  }, [t]);
 
   const handleDelete = async (id: string) => {
     if (!confirm(t('admin.deleteConfirm'))) return;
@@ -125,9 +125,7 @@ export function AdminPage() {
                 <Table.Td>{u.name}</Table.Td>
                 <Table.Td>{u.email}</Table.Td>
                 <Table.Td>
-                  <Badge color={u.role === 'admin' ? 'red' : 'blue'} variant="light">
-                    {u.role ?? 'athlete'}
-                  </Badge>
+                  {t(`admin.role.${u.role ?? 'athlete'}`)}
                 </Table.Td>
                 <Table.Td>{u.runCount}</Table.Td>
                 <Table.Td>{u.videoCount}</Table.Td>
