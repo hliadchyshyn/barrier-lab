@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { ActionIcon, Affix, Box, Button, Stack, Title, Text, Modal, TextInput, Group, FileButton, SegmentedControl } from '@mantine/core';
+import { ActionIcon, Affix, Box, Button, Center, Loader, Stack, Title, Text, Modal, TextInput, Group, FileButton, SegmentedControl } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { IconPlus } from '@tabler/icons-react';
 import { BOTTOM_NAV_HEIGHT } from '../../components/Layout';
 import { useNavigate } from 'react-router-dom';
@@ -63,12 +64,15 @@ export function DashboardPage() {
         </Button>
       </Group>
 
-      {runs.length === 0 && (
+      {!loaded && <Center p="xl"><Loader /></Center>}
+      {loaded && runs.length === 0 && (
         <Text c="dimmed">{t('dashboard.empty')}</Text>
       )}
 
       {runs.map(run => (
-        <RunCard key={run.id} run={run} onDelete={() => deleteRun(run.id)} />
+        <RunCard key={run.id} run={run} onDelete={() => {
+          deleteRun(run.id).catch(() => notifications.show({ color: 'red', message: t('dashboard.deleteFailed') }));
+        }} />
       ))}
 
       {/* Phone: round "+" above the bottom tabs; the spacer keeps the last card's menu clear of it */}

@@ -41,7 +41,7 @@ export function SharedRunPage() {
         </Group>
         <Stack gap={0}>
           <Title order={2}>{run.name}</Title>
-          <Text size="sm" c="dimmed">{run.date} · {t(`kind.${run.kind ?? 'hurdles'}`)}</Text>
+          <Text size="sm" c="dimmed">{run.date}, {t(`kind.${run.kind ?? 'hurdles'}`)}</Text>
         </Stack>
         {videoUrl
           ? <video ref={videoRef} src={videoUrl} controls playsInline preload="metadata" onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
@@ -51,7 +51,7 @@ export function SharedRunPage() {
           <Group gap={6}>
             {run.events.filter(e => e.type !== 'touchdown' && e.type !== 'toeoff').sort((a, b) => a.videoTime - b.videoTime).map((e, i) => (
               <UnstyledButton key={i} onClick={() => seek(e.videoTime)} disabled={!videoUrl}>
-                <Badge variant="outline" tt="none">{slotShortLabel(e, t, marks)} · {e.videoTime.toFixed(2)}</Badge>
+                <Badge variant="outline" tt="none">{slotShortLabel(e, t, marks)} {e.videoTime.toFixed(2)}</Badge>
               </UnstyledButton>
             ))}
           </Group>

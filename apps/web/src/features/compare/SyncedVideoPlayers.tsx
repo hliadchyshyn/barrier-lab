@@ -31,7 +31,10 @@ export function SyncedVideoPlayers({ runA, runB, srcA, srcB, syncKey }: Props) {
     <Stack gap="sm">
       <Group grow align="flex-start" gap="sm">
         <Stack gap="xs">
-          <Title order={5}>{runA.name}</Title>
+          <div>
+            <Title order={5}>{runA.name}</Title>
+            <Text size="xs" c="dimmed">{runA.date}</Text>
+          </div>
           <video
             ref={refA}
             src={srcA ?? undefined}
@@ -47,7 +50,10 @@ export function SyncedVideoPlayers({ runA, runB, srcA, srcB, syncKey }: Props) {
           />
         </Stack>
         <Stack gap="xs">
-          <Title order={5}>{runB.name}</Title>
+          <div>
+            <Title order={5}>{runB.name}</Title>
+            <Text size="xs" c="dimmed">{runB.date}</Text>
+          </div>
           <video
             ref={refB}
             src={srcB ?? undefined}

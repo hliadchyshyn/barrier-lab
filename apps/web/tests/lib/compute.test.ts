@@ -60,6 +60,13 @@ describe('computeStats', () => {
     expect(stats.bestHurdleIndex).toBe(2);
     expect(stats.worstHurdleIndex).toBe(1);
   });
+
+  it('names no best or worst when the intervals are equal, float noise included', () => {
+    // 4.1 - 2.75 and 5.45 - 4.1 differ in the last bits
+    const stats = computeStats(makeRun([2.75, 4.1, 5.45].map((videoTime, i) => ({ type: 'hurdle', hurdleIndex: i + 1, videoTime }))));
+    expect(stats.bestHurdleIndex).toBeNull();
+    expect(stats.worstHurdleIndex).toBeNull();
+  });
 });
 
 describe('computeDelta', () => {

@@ -6,6 +6,7 @@ import {
   computeRhythmScore,
   computeVelocityFadeSlope,
   computeTrends,
+  trendKey,
 } from '../../src/lib/analytics';
 import { computeStats } from '../../src/lib/compute';
 import type { Run } from '../../src/types';
@@ -106,5 +107,16 @@ describe('rhythm and fatigue on uneven spacing', () => {
     const stats = computeStats(run);
     expect(computeRhythmScore(stats)).toBeCloseTo(100, 6);
     expect(computeFatigueIndex(stats)).toBeCloseTo(1, 6);
+  });
+});
+
+describe('trendKey', () => {
+  const course = (distance: number, startType?: 'blocks' | 'flying') => ({ distance, hurdleCount: 0, marks: [distance], startType }) as Run['course'];
+  const sprint = (distance: number, startType?: 'blocks' | 'flying'): Run => ({ ...evenRun, kind: 'sprint', discipline: 'custom', course: course(distance, startType) });
+  it('keeps sprints apart from custom hurdles, by distance and flying start', () => {
+    const hurdles: Run = { ...evenRun, discipline: 'custom', course: { ...course(60)!, hurdleCount: 5 } };
+    const keys = [sprint(30), sprint(60), sprint(30, 'flying'), hurdles, evenRun].map(trendKey);
+    expect(new Set(keys).size).toBe(5);
+    expect(trendKey(sprint(30, 'blocks'))).toBe(trendKey(sprint(30)));
   });
 });

@@ -9,8 +9,8 @@ export function OverlayChart({ deltas, nameA, nameB }: Props) {
   const { t } = useTranslation();
   const data = deltas.map(d => ({
     segment: splitLabel(d.label, t('event.start'), t('event.finish')),
-    [nameA]: d.durationA ?? 0,
-    [nameB]: d.durationB ?? 0,
+    a: d.durationA, // null = not marked: no bar
+    b: d.durationB,
   }));
 
   return (
@@ -19,8 +19,8 @@ export function OverlayChart({ deltas, nameA, nameB }: Props) {
       data={data}
       dataKey="segment"
       series={[
-        { name: nameA, color: 'blue' },
-        { name: nameB, color: 'orange' },
+        { name: 'a', label: nameA, color: 'blue' },
+        { name: 'b', label: nameB, color: 'orange' },
       ]}
       tickLine="x"
     />

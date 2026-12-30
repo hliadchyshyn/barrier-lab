@@ -61,7 +61,7 @@ export function PhaseTimeline({ frames, duration, currentTime, onSeek }: Props) 
       legend={phases.map(p => ({ label: t(`pose.phase.${p}`), color: PHASE_COLOR[p] }))}
       segments={buildSegments(frames, duration).map(seg => ({
         start: seg.startTime, end: seg.endTime, color: PHASE_COLOR[seg.phase], bg: PHASE_BG[seg.phase],
-        label: `${t(`pose.phase.${seg.phase}`)} ${seg.startTime.toFixed(1)}–${seg.endTime.toFixed(1)}s`,
+        label: `${t(`pose.phase.${seg.phase}`)} ${seg.startTime.toFixed(1)}–${seg.endTime.toFixed(1)} ${t('unit.s')}`,
       }))} />
   );
 }

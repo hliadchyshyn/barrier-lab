@@ -23,11 +23,15 @@ export function RegisterPage() {
     setError(null);
     setLoading(true);
     try {
-      await authClient.signUp.email({ name, email, password });
+      const result = await authClient.signUp.email({ name, email, password });
+      if (result.error) {
+        setError(t(result.error.code?.startsWith('USER_ALREADY_EXISTS') ? 'auth.emailTaken' : 'auth.registerFailed'));
+        return;
+      }
       await checkSession();
       navigate('/');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+    } catch {
+      setError(t('auth.registerFailed'));
     } finally {
       setLoading(false);
     }

@@ -96,7 +96,7 @@ export function CourseSetup({ setup }: { setup: Setup }) {
       {heights.length > 1 && (
         <SegmentedControl size="xs" value={heightGroup}
           onChange={v => setHeightGroup(v as HeightOption['group'])}
-          data={heights.map(h => ({ value: h.group, label: `${t(`course.group.${h.group}`)} · ${h.height} ${t('unit.m')}` }))} />
+          data={heights.map(h => ({ value: h.group, label: `${t(`course.group.${h.group}`)}, ${h.height} ${t('unit.m')}` }))} />
       )}
 
       {selection === 'custom' && <CourseForm value={custom} onChange={setCustom} />}

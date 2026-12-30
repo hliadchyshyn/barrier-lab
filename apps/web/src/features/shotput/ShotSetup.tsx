@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Alert, Chip, Group, NumberInput, SegmentedControl, Stack, Text } from '@mantine/core';
-import { IconInfoCircle } from '@tabler/icons-react';
+import { Chip, Group, NumberInput, SegmentedControl, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { ShotSpec, ShotTechnique } from '../../types';
 import { SHOT_MASSES_KG } from '../../lib/shotput';
@@ -55,14 +54,7 @@ export function ShotSetup({ setup: s, showFilmingHint = true }: { setup: Setup; 
       <NumberInput size="xs" label={t('shot.result')} description={t('shot.resultHint')} suffix={` ${t('unit.m')}`}
         min={0} max={30} decimalScale={2} value={s.resultM ?? ''}
         onChange={v => s.setResultM(typeof v === 'number' && v > 0 ? v : undefined)} />
-      {showFilmingHint && (
-        <>
-          <Alert icon={<IconInfoCircle size={16} />} color="blue" variant="light" p="xs">
-            <Text size="xs">{t('shot.filmingHint')}</Text>
-          </Alert>
-          <FixedCameraNotice textKey="shot.fixedCamera" />
-        </>
-      )}
+      {showFilmingHint && <FixedCameraNotice textKey="shot.filmingHint" />}
     </Stack>
   );
 }

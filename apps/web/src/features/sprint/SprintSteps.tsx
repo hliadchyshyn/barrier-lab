@@ -53,13 +53,13 @@ export function SprintSteps({ run }: { run: Run }) {
     <Stack gap="sm">
       <Title order={4}>{t('steps.title')}</Title>
       {rect && <FixedCameraNotice textKey={panning ? 'steps.panExperimental' : 'steps.fixedCamera'} />}
-      <MetricList title={t('steps.metricsTitle')} runId={run.id} items={[
+      <MetricList title={t('steps.metricsTitle')} items={[
         item('length', lengths ? [] : lengthNeeds, `${f(mean(rows.map(x => x.lengthM)))} ${t('unit.m')}`),
         item('frequency', hasContacts ? [] : ['contacts'], `${f(mean(rows.map(x => x.frequency)))} ${t('steps.perS')}`),
         item('contact', rows.some(x => x.contactTime !== undefined) ? [] : ['contacts'], `${f(mean(rows.map(x => x.contactTime)), 3)} ${t('unit.s')}`),
         item('flight', rows.some(x => x.flightTime !== undefined) ? [] : ['contacts'], `${f(mean(rows.map(x => x.flightTime)), 3)} ${t('unit.s')}`),
         item('asymmetry', asym !== undefined ? [] : lengthNeeds.length ? lengthNeeds : ['contacts'],
-          `${f(asym, 1)} % (${t('event.footL')} ${f(l)} · ${t('event.footR')} ${f(r)} ${t('unit.m')})`),
+          `${f(asym, 1)} % (${t('event.footL')} ${f(l)}, ${t('event.footR')} ${f(r)} ${t('unit.m')})`),
         item('speedCurve', speed.length ? [] : [...calNeeds, ...(pose ? [] : ['pose' as const])], t('metrics.inChart')),
       ]} />
 

@@ -144,7 +144,7 @@ export function HurdleSuggestions({
                 min={0}
                 size="xs"
                 style={{ width: 80 }}
-                rightSection={<Text size="10px" c="dimmed">s</Text>}
+                rightSection={<Text size="10px" c="dimmed">{t('unit.s')}</Text>}
                 disabled={statuses[i] !== 'pending'}
               />
 
@@ -169,7 +169,7 @@ export function HurdleSuggestions({
                       onClick={() => setTime(i, Math.round(currentTime * 1000) / 1000)}
                       title={t('annotate.suggest.useCurrent')}
                     >
-                      ← {currentTime.toFixed(2)}s
+                      ← {currentTime.toFixed(2)} {t('unit.s')}
                     </Button>
                     <ActionIcon
                       size="md"

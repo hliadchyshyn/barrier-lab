@@ -8,12 +8,10 @@ interface Props { stats: RunStats }
 export function ConsistencyCard({ stats }: Props) {
   const { t } = useTranslation();
   return (
-    <SimpleGrid cols={{ base: 2, sm: 4 }}>
+    <SimpleGrid cols={2}>
       {[
         { label: t('stats.totalTime'),   value: stats.totalTime     != null ? formatTime(stats.totalTime) : '—' },
         { label: t('stats.consistency'), value: stats.consistency   != null ? `${stats.consistency.toFixed(3)} ${t('unit.s')}` : '—' },
-        { label: t('stats.bestHurdle'),  value: stats.bestHurdleIndex  != null ? `H${stats.bestHurdleIndex}`  : '—' },
-        { label: t('stats.worstHurdle'), value: stats.worstHurdleIndex != null ? `H${stats.worstHurdleIndex}` : '—' },
       ].map(({ label, value }) => (
         <Paper key={label} withBorder p="md" radius="md">
           <Text size="xs" c="dimmed">{label}</Text>

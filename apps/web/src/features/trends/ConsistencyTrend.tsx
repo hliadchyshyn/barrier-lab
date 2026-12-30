@@ -20,7 +20,7 @@ export function ConsistencyTrend({ points }: Props) {
       <Text fw={600}>{t('trends.consistency.title')}</Text>
       <Text size="xs" c="dimmed">{trend}</Text>
       <LineChart h={180} data={data} dataKey="date"
-        series={[{ name: series, color: 'orange' }]} curveType="monotone" />
+        series={[{ name: series, color: 'orange' }]} curveType="linear" />
     </Stack>
   );
 }

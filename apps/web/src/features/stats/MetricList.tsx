@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ActionIcon, Button, Collapse, Group, Paper, Popover, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconInfoCircle } from '@tabler/icons-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Need } from './HurdleAnalysis';
 
@@ -40,6 +40,16 @@ export function InfoTitle({ children, info, order = 4 }: { children: ReactNode; 
   );
 }
 
+/** A small label over its value. */
+export function Stat({ label, value, size = 'lg' }: { label: string; value: string; size?: 'sm' | 'lg' }) {
+  return (
+    <Stack gap={0}>
+      <Text size="xs" c="dimmed">{label}</Text>
+      <Text fw={size === 'lg' ? 700 : 600} size={size} style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Text>
+    </Stack>
+  );
+}
+
 function MeasuredRow({ item }: { item: MetricItem }) {
   const [open, setOpen] = useState(false);
   const row = (
@@ -64,9 +74,10 @@ function MeasuredRow({ item }: { item: MetricItem }) {
  * Measured metrics first (tap for what it is), then what to do to get the rest — one step per missing input,
  * naming the metrics it unlocks — instead of a "needs: …" badge on every row.
  */
-export function MetricList({ title, info, items, runId }: { title: string; info?: ReactNode; items: MetricItem[]; runId?: string }) {
+export function MetricList({ title, info, items }: { title: string; info?: ReactNode; items: MetricItem[] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { runId } = useParams(); // absent on a coach's shared link, where nothing can be annotated
   const measured = items.filter(i => !i.unavailable && i.needs.length === 0);
   const missing = items.filter(i => !i.unavailable && i.needs.length > 0);
   const soon = items.filter(i => i.unavailable === 'soon');
@@ -81,7 +92,7 @@ export function MetricList({ title, info, items, runId }: { title: string; info?
         {measured.map(i => <MeasuredRow key={i.id} item={i} />)}
         {measured.length === 0 && <Text size="sm" c="dimmed">{t('metrics.noneYet')}</Text>}
 
-        {steps.length > 0 && (
+        {runId && steps.length > 0 && (
           <Stack gap={6} mt="xs">
             <Text size="sm" fw={600}>{t('metrics.toGetMore', { count: missing.length })}</Text>
             {steps.map((s, k) => (
@@ -93,11 +104,9 @@ export function MetricList({ title, info, items, runId }: { title: string; info?
                 </Stack>
               </Group>
             ))}
-            {runId && (
-              <Button size="sm" variant="light" w="fit-content" onClick={() => navigate(`/annotate/${runId}`)}>
-                {t('metrics.openAnnotate')}
-              </Button>
-            )}
+            <Button size="sm" variant="light" w="fit-content" onClick={() => navigate(`/annotate/${runId}`)}>
+              {t('metrics.openAnnotate')}
+            </Button>
           </Stack>
         )}
         {soon.length > 0 && <Text size="xs" c="dimmed" mt={4}>{t('metrics.soon', { what: names(soon) })}</Text>}

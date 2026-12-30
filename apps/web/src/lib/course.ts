@@ -18,6 +18,12 @@ export function resolveCourse(run: Pick<Run, 'course' | 'discipline'>): CourseSp
   return run.course ?? DISCIPLINE_PRESETS[run.discipline]?.course ?? null;
 }
 
+/** Splits of two runs are comparable only over the same distance and hurdle positions; an unknown course matches nothing. */
+export function sameCourse(a: Pick<Run, 'course' | 'discipline'>, b: Pick<Run, 'course' | 'discipline'>): boolean {
+  const [ca, cb] = [resolveCourse(a), resolveCourse(b)];
+  return !!ca && !!cb && ca.distance === cb.distance && ca.marks.join() === cb.marks.join();
+}
+
 /** Distance from the last hurdle to the finish (negative = invalid course). */
 export function lastSegment(course: Pick<CourseSpec, 'distance' | 'marks' | 'hurdleCount'>): number {
   const last = course.hurdleCount > 0 ? course.marks[course.hurdleCount - 1] : 0;

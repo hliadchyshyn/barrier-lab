@@ -25,7 +25,7 @@ export function EditSprintModal({ run, onDone }: Props) {
       await updateRun(run.id, { course: setup.choice.course, calibration: setup.choice.calibration });
       onDone();
     } catch (e) {
-      notifications.show({ color: 'red', message: e instanceof Error ? e.message : t('course.saveFailed') });
+      notifications.show({ color: 'red', message: e instanceof Error ? e.message : t('settings.saveFailed') });
     } finally {
       setSaving(false);
     }
@@ -34,7 +34,7 @@ export function EditSprintModal({ run, onDone }: Props) {
   return (
     <Stack>
       <SprintSetup setup={setup} />
-      <Button disabled={!setup.choice} loading={saving} onClick={save}>{t('course.save')}</Button>
+      <Button disabled={!setup.choice} loading={saving} onClick={save}>{t('settings.save')}</Button>
     </Stack>
   );
 }

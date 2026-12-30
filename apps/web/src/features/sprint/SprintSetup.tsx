@@ -5,6 +5,7 @@ import type { Calibration, CourseSpec, StartType } from '../../types';
 import { DEFAULT_FPS } from '../../lib/frameTiming';
 import { SPRINT_DISTANCES, parseMarkList, sprintCourse, sprintMarks } from '../../lib/sprint';
 import { CoursePreview } from '../course/CoursePreview';
+import { InfoTitle } from '../stats/MetricList';
 
 type MarkMode = '5' | '10' | 'custom';
 
@@ -111,7 +112,7 @@ export function SprintSetup({ setup }: { setup: Setup }) {
 
       {s.choice && <CoursePreview course={{ ...s.choice.course, hurdleCount: s.choice.course.marks.length }} />}
 
-      <Text size="sm" fw={500}>{t('sprint.athlete')}</Text>
+      <InfoTitle order={5} info={t('sprint.athleteHint')}>{t('sprint.athlete')}</InfoTitle>
       <SimpleGrid cols={3} spacing="xs">
         <NumberInput size="xs" label={t('sprint.mass')} suffix={` ${t('unit.kg')}`} min={20} max={300} decimalScale={1}
           value={s.massKg ?? ''} onChange={v => s.setMassKg(num(v))} />
@@ -120,7 +121,6 @@ export function SprintSetup({ setup }: { setup: Setup }) {
         <NumberInput size="xs" label={t('sprint.wind')} suffix={` ${t('stats.speed')}`} min={-20} max={20} decimalScale={1}
           value={s.windMs ?? ''} onChange={v => s.setWindMs(typeof v === 'number' ? v : undefined)} />
       </SimpleGrid>
-      <Text size="xs" c="dimmed">{t('sprint.athleteHint')}</Text>
     </Stack>
   );
 }

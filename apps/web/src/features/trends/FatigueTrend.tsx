@@ -20,7 +20,7 @@ export function FatigueTrend({ points }: Props) {
       <Text size="xs" c="dimmed">{t('trends.fatigue.hint')}</Text>
       <LineChart h={180} data={data} dataKey="date"
         series={[{ name: series, color: 'red' }]}
-        curveType="monotone"
+        curveType="linear"
         referenceLines={[{ y: 1, color: 'gray', label: t('analytics.fatigue.even') }]}
       />
     </Stack>

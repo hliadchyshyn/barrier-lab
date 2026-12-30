@@ -35,7 +35,7 @@ export function HurdleSplitTrend({ points }: Props) {
         maxValues={5}
       />
       {data.length >= 2
-        ? <LineChart h={220} data={data} dataKey="date" series={series} curveType="monotone" />
+        ? <LineChart h={220} data={data} dataKey="date" series={series} curveType="linear" />
         : <Text c="dimmed" size="sm">{t('trends.needTwo')}</Text>}
     </Stack>
   );

@@ -1,5 +1,6 @@
 import type { RunStats, Run } from '../types';
 import { computeStats, stdDev } from './compute';
+import { analyzeSprint } from './sprint';
 
 export interface PhaseRatios {
   start: number;  // Start→H1 / total
@@ -14,7 +15,6 @@ export interface RunAnalytics {
   velocityFadeSlope: number | null;
   halfSplitAvg: { first: number; second: number } | null;
   peakSegmentLabel: string | null;
-  segmentRatios: { label: string; ratio: number }[];
 }
 
 export interface TrendPoint {
@@ -102,10 +102,15 @@ export function computeAnalytics(stats: RunStats): RunAnalytics {
     peakSegmentLabel: interSplits.length > 0
       ? interSplits.reduce((best, s) => s.duration < best.duration ? s : best, interSplits[0]).label
       : null,
-    segmentRatios: stats.totalTime
-      ? stats.splits.map(s => ({ label: s.label, ratio: s.duration / stats.totalTime! }))
-      : [],
   };
+}
+
+/** Sessions with the same key are comparable: sprints and custom courses only at the same distance. */
+export function trendKey(run: Run): string {
+  if (run.kind === 'shotput') return 'shotput';
+  if (run.kind === 'sprint') return `sprint:${run.course?.distance}${run.course?.startType === 'flying' ? ':flying' : ''}`;
+  if (run.discipline === 'custom' && run.course) return `custom:${run.course.distance}:${run.course.hurdleCount}`;
+  return run.discipline;
 }
 
 export function computeTrends(runs: Run[]): TrendPoint[] {
@@ -120,7 +125,7 @@ export function computeTrends(runs: Run[]): TrendPoint[] {
       return {
         date:         run.date,
         runName:      run.name,
-        totalTime:    stats.totalTime,
+        totalTime:    run.kind === 'sprint' ? analyzeSprint(run).totalTime : stats.totalTime,
         fatigueIndex: computeFatigueIndex(stats),
         rhythmScore:  computeRhythmScore(stats),
         consistency:  stats.consistency,

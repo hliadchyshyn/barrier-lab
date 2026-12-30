@@ -28,7 +28,7 @@ export function TotalTimeTrend({ points }: Props) {
         })}
       </Text>
       <LineChart h={200} data={data} dataKey="date"
-        series={[{ name: series, color: 'blue' }]} curveType="monotone" />
+        series={[{ name: series, color: 'blue' }]} curveType="linear" />
     </Stack>
   );
 }
